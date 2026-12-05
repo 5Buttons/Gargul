@@ -601,6 +601,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
             antiSnipe = antiSnipe,
             bth = GL.User:bth(),
             precision = precision,
+            now = GL.GetServerTime(),
         },
         channel = "GROUP",
     }):send(function ()
@@ -666,6 +667,9 @@ function Auctioneer:broadcastChanges()
     if (not changesAvailable) then
         return;
     end
+
+    -- Not a table, so clients don't read it as an auction change
+    Changes.now = GL.GetServerTime();
 
     GL.CommMessage.new({
         action = CommActions.announceChangesForGDKPMultiAuction,
@@ -758,6 +762,9 @@ function Auctioneer:syncNewItems()
     if (numberOfChanges < 1) then
         return;
     end
+
+    -- Not a table, so clients don't read it as an auction change
+    Changes.now = GL.GetServerTime();
 
     GL.CommMessage.new({
         action = CommActions.announceChangesForGDKPMultiAuction,

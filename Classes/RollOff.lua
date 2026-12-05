@@ -1752,7 +1752,8 @@ function RollOff:onInspectReady(guid)
         return;
     end
 
-    if (UnitGUID(self.inspectUnit) ~= guid) then
+    -- 3.3.5's INSPECT_TALENT_READY carries no GUID
+    if (guid and UnitGUID(self.inspectUnit) ~= guid) then
         return;
     end
 

@@ -35,6 +35,7 @@ local LegacyEventSources = GL.isLegacy and {
 
 local DebouncedLegacyEvents = {
     BAG_UPDATE_DELAYED = true,
+    GROUP_ROSTER_UPDATE = true,
 };
 
 local LegacyEventTargets = {};

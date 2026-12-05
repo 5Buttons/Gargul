@@ -730,7 +730,7 @@ function ClientInterface:build()
         local minimum = Details.minimum;
         local increment = Details.increment;
         local auctionID = Details.auctionID;
-        local time = Details.endsAt - GL.GetServerTime();
+        local time = Details.endsAt - Client:now();
 
         GL:onItemLoadDo(link, function (Item)
             if (not Item) then
@@ -1606,7 +1606,7 @@ function ClientInterface:refresh(forceFilterAndSort)
 
     forceFilterAndSort = forceFilterAndSort == true;
     local rowsChanged = false;
-    local serverTime = GL.GetServerTime();
+    local serverTime = Client:now();
     for auctionID, Details in pairs(Client.AuctionDetails.Auctions or {}) do
         local AuctionRow = self.AuctionRows[auctionID];
 
@@ -1663,7 +1663,7 @@ function ClientInterface:refresh(forceFilterAndSort)
 
                     self.AuctionRows[auctionID].addingBar = true;
                     GL:after(.5, "GDKP_MULTI_AUCTION_CLIENT_ADD_BAR_FOR_" .. auctionID, function ()
-                        AuctionRow.addCountDownBar(Client.AuctionDetails.Auctions[auctionID].endsAt - GL.GetServerTime());
+                        AuctionRow.addCountDownBar(Client.AuctionDetails.Auctions[auctionID].endsAt - Client:now());
                         self:setAuctionBarColor(AuctionRow, Details);
 
                         GL:after(.2, "GDKP_MULTI_AUCTION_CLIENT_STOP_ADDING_BAR_FOR_" .. auctionID, function ()

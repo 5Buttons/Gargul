@@ -173,6 +173,27 @@ function Client:decodeAuctionsFromComm(CommItems, callback)
     end
 end
 
+--- The auctioneer's clock. 3.3.5a has no GetServerTime, so every client runs on its own PC clock
+---
+---@return number
+function Client:now()
+    return GL.GetServerTime() - (self.clockOffset or 0);
+end
+
+--- Transit time only adds to the difference, so the smallest one is closest to the real clock skew
+---
+---@param Message table
+---@return nil
+function Client:syncClock(Message)
+    local sentAt = tonumber(GL:tableGet(Message, "content.now"));
+
+    if (not GL.isLegacy or not sentAt or GL:tableGet(Message, "Sender.isSelf")) then
+        return;
+    end
+
+    self.clockOffset = math.min(self.clockOffset or math.huge, GL.GetServerTime() - sentAt);
+end
+
 ---@return nil
 function Client:start(Message)
     if (not GL.GDKPIsAllowed) then
@@ -188,6 +209,9 @@ function Client:start(Message)
         GL:error((L["The loot master (%s) is outdated, this can cause bids to fail!"]):format(GL:formatPlayerName(Message.Sender.fqn)));
     end
 
+    self.clockOffset = nil;
+    self:syncClock(Message);
+
     self:decodeAuctionsFromComm(GL:tableGet(Message, "content.ItemDetails", {}), function (Auctions)
         self.AuctionDetails = {
             initiator = Message.Sender.fqn,
@@ -198,7 +222,7 @@ function Client:start(Message)
         };
 
         local runningAuctions = false;
-        local serverTime = GL.GetServerTime();
+        local serverTime = self:now();
         for _, Item in pairs(Auctions) do
             if (serverTime < Item.endsAt) then
                 runningAuctions = true;
@@ -355,6 +379,8 @@ function Client:updateBids(Message)
     ) then
         return;
     end
+
+    self:syncClock(Message);
 
     for auctionID, Change in pairs(Message.content or {}) do
         (function ()

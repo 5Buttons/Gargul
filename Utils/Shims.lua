@@ -67,16 +67,6 @@ GL.isPlayerGUID = GL.isPlayerGUID or function (GUID)
     return type(GUID) == "string" and GUID:find("^Player%-") ~= nil;
 end;
 
----@param GUID string
----@return number|nil
-GL.npcIDFromGUID = GL.npcIDFromGUID or function (GUID)
-    if (type(GUID) ~= "string") then
-        return;
-    end
-
-    return tonumber((select(6, strsplit("-", GUID))));
-end;
-
 -- Timers
 ---@param seconds number
 ---@param func function
@@ -283,7 +273,9 @@ GL.SetLootMethod = function (method, player, threshold)
     GL:cancelTimer{ unregisterEventTimer, delayedSetThresholdTimer };
 
     if (UnitAffectingCombat("player")) then
-        return GL:afterCombatDo(GL.SetLootMethod(method, player, threshold));
+        return GL:afterCombatDo(function ()
+            GL.SetLootMethod(method, player, threshold);
+        end);
     end
 
     if (threshold) then
@@ -351,7 +343,7 @@ GL.SetLootThreshold = function (threshold, retry)
         GL.Events:register(eventID, "PARTY_LOOT_METHOD_CHANGED", function ()
             GL:cancelTimer(setThresholdTimerID);
 
-            if (GetLootThreshold() ~= threshold) then
+            if (GetLootThreshold() ~= Thresholds[threshold]) then
                 retry = true;
                 GL.SetLootThreshold(threshold, retry);
             end

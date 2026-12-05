@@ -405,22 +405,6 @@ GL.isPlayerGUID = function (GUID)
     return bit.band(tonumber(GUID:sub(1, 5)) or -1, 0x007) == 0;
 end;
 
----@param GUID string
----@return number|nil
-GL.npcIDFromGUID = function (GUID)
-    if (type(GUID) ~= "string" or not GUID:match("^0x%x+$")) then
-        return;
-    end
-
-    local unitType = bit.band(tonumber(GUID:sub(1, 5)) or -1, 0x007);
-
-    if (unitType ~= 3 and unitType ~= 5) then
-        return;
-    end
-
-    return tonumber(GUID:sub(9, 12), 16);
-end;
-
 --[[ ITEMS ]]
 
 local AuctionClassIndexToClassID = { 2, 4, 1, 0, 16, 7, 6, 11, 9, 3, 15, 12 };
@@ -780,32 +764,20 @@ GL.Item = {
 
 GL.BackdropTemplate = nil;
 
+-- PlaySound accepts sound kit IDs on 3.3.5a
 GL.SOUNDKIT = {
-    GS_TITLE_OPTION_EXIT = "gsTitleOptionExit",
-    IG_MAINMENU_OPTION_CHECKBOX_OFF = "igMainMenuOptionCheckBoxOff",
-    IG_MAINMENU_OPTION_CHECKBOX_ON = "igMainMenuOptionCheckBoxOn",
-    RAID_WARNING = "RaidWarning",
+    GS_TITLE_OPTION_EXIT = 799,
+    IG_MAINMENU_OPTION_CHECKBOX_ON = 856,
+    IG_MAINMENU_OPTION_CHECKBOX_OFF = 857,
+    RAID_WARNING = 8959,
 };
 
-local SoundNameByID = {
-    [799] = "gsTitleOptionExit",
-    [856] = "igMainMenuOptionCheckBoxOn",
-    [857] = "igMainMenuOptionCheckBoxOff",
-    [8959] = "RaidWarning",
-};
-
----@param sound number|string
-GL.PlaySound = function (sound, ...)
-    sound = SoundNameByID[sound] or sound;
-
-    if (type(sound) ~= "string") then
-        return;
+-- Optional awesome_wotlk client extension
+GL.FlashClientIcon = function ()
+    if (_G.FlashWindow and not (_G.IsWindowFocused and _G.IsWindowFocused())) then
+        _G.FlashWindow();
     end
-
-    return PlaySound(sound, ...);
 end;
-
-GL.FlashClientIcon = function () end;
 
 GL.LibDD = setmetatable({
     Create_UIDropDownMenu = function (_, name, parent)
