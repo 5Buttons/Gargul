@@ -37,11 +37,11 @@ function PlusOnes:_init()
 
     -- Make sure PlusOnes changes are only broadcasted once every 3 seconds
     GL.Events:register("PlusOnesUpdateQueuedListener", "GL.PLUSONES_UPDATE_QUEUED", function ()
-        GL.Ace:CancelTimer(self.QueuedUpdateBroadcastTimer);
+        GL:cancelTimer(self.QueuedUpdateBroadcastTimer);
 
-        self.QueuedUpdateBroadcastTimer = GL.Ace:ScheduleTimer(function ()
+        self.QueuedUpdateBroadcastTimer = GL:after(3, nil, function ()
             self:broadcastQueuedUpdates();
-        end, 3);
+        end);
     end);
 
     self:materializeData();
@@ -74,7 +74,7 @@ function PlusOnes:playerIsTrusted(playerName)
     local trustedPlayerCSV = GL.Settings:get("PlusOnes.automaticallyAcceptDataFrom", "");
     local TrustedPlayers = GL:explode(trustedPlayerCSV, ",");
     for _, player in pairs(TrustedPlayers) do
-        if (GL:iEquals(GL:formatPlayerName(player), playerName)) then
+        if (GL:playerNamesMatch(GL:formatPlayerName(player), playerName)) then
             return true;
         end
     end
@@ -794,7 +794,7 @@ function PlusOnes:receiveUpdate(CommMessage)
     end
 
     -- No need to update our tables if we broadcasted them ourselves
-    if (CommMessage.Sender.name == GL.User.name) then
+    if (GL:playerNamesMatch(CommMessage.Sender.name, GL.User.name)) then
         GL:debug("PlusOnes:receiveUpdate received by self, skip");
         return;
     end
@@ -893,3 +893,6 @@ end
 function PlusOnes:triggerChangeEvent()
     GL.Events:fire("GL.PLUSONES_CHANGED");
 end
+
+-- materializeData stamps names with User.realm
+GL:registerForInit(PlusOnes, { "User", });

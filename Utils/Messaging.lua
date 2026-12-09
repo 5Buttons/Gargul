@@ -147,9 +147,16 @@ function GL:xd(mixed)
 end
 
 --- Show xd output buffer in a frame (selectable, copyable). Use /gl xda after GL:xd() calls.
+--- Pass seconds to first record interval timers that have been running at least that long.
 ---
+---@param minSeconds? number|string
 ---@return nil
-function GL:xda()
+function GL:xda(minSeconds)
+    if (minSeconds ~= nil and minSeconds ~= "") then
+        GL:xdIntervals(minSeconds);
+        return;
+    end
+
     if (not GL.XDOutputBuffer or #GL.XDOutputBuffer == 0) then
         GL:notice("xd buffer is empty. Run GL:xd() first.");
         return;
@@ -296,7 +303,7 @@ function GL:sendChatMessage(message, chatType, language, channel, stw, pretend)
             chatType = "PARTY";
         elseif (not GL.User.hasAssist) then
             if (not gaveNoAssistWarning) then
-                GL:warning("You need assist to use raid warnings!");
+                GL:warning(L["You need assist to use raid warnings!"]);
                 gaveNoAssistWarning = true;
             end
 
@@ -309,6 +316,10 @@ function GL:sendChatMessage(message, chatType, language, channel, stw, pretend)
         if (not GL:inTable({ "BN_WHISPER", "CHANNEL", "WHISPER", }, chatType)) then
             channel = nil;
         end
+    end
+
+    if (chatType == "WHISPER") then
+        channel = GL:unitPlayerName(channel);
     end
 
     if (not pretend and not GL.isMuted) then

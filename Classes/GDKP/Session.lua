@@ -50,10 +50,6 @@ function Session:_init()
     GDKPAuction = GDKP.Auction;
     self._initialized = true;
 
-    if (not GL.GDKPIsAllowed) then
-        return;
-    end
-
     -- Make sure trades involving gold are logged
     Events:register("GDKPSessionTradeCompletedListener", "GL.TRADE_COMPLETED", function (_, Details)
         self:registerGoldTrade(Details);
@@ -108,7 +104,7 @@ function Session:_init()
     -- Make sure the user is made aware that a GDKP session is still active
     local Instance = self:getActive();
     if (Instance and not Instance.lockedAt) then
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(5, nil, function ()
             if (not self:userIsAllowedToBroadcast()) then
                 return;
             end
@@ -117,7 +113,7 @@ function Session:_init()
                 message = ("|c00BE3333%s|r"):format(L["GDKP Active!"]),
                 onClick = function () GL.Interface.GDKP.Overview:open(); end,
             });
-        end, 5);
+        end);
     end
 end
 
@@ -174,7 +170,7 @@ function Session:copperOwedToPlayer(player, sessionID)
     local playerGUID = GDKP:playerGUID(player);
 
     -- You can't owe yourself anything
-    if (GL:iEquals(playerGUID, GL.User.fqn)) then
+    if (GL:playerNamesMatch(playerGUID, GL.User.fqn)) then
         return 0;
     end
 
@@ -1096,3 +1092,5 @@ function Session:announceRestoredGoldTrade(sessionID, playerGUID, given, receive
         GL:sendChatMessage((L.CHAT["I restored a gold trade in which I received %s from %s"]):format(GL:copperToMoney(received), playerName), "GROUP");
     end
 end
+
+GL:registerForInit(Session);

@@ -89,7 +89,7 @@ function PackMule:_init()
         if (self.LootChangedTimer) then
             GL:debug("Cancel PackMule.LootChangedTimer");
 
-            GL.Ace:CancelTimer(self.LootChangedTimer);
+            GL:cancelTimer(self.LootChangedTimer);
             self.LootChangedTimer = nil;
         end
 
@@ -106,16 +106,19 @@ function PackMule:_init()
         -- There was money in the loot window
         -- The player has another weak aura or addon that distributes specific items
         GL:debug("Schedule new PackMule.LootChangedTimer");
-        self.LootChangedTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+        self.LootChangedTimer = GL:interval(.2, "PackMule.LootChangedTimer", function ()
             GL:debug("Run PackMule.LootChangedTimer");
 
             self:lootReady();
-        end, .2);
+        end);
     end);
 
     -- Make sure to auto accept BoP loot when rolling on items
     GL.Events:register("PackMuleConfirmLootRollListener", "CONFIRM_LOOT_ROLL", function (_, rollID, roll)
-        if (not GL.Settings:get("PackMule.autoConfirmGroup")) then
+        if (not GL.Settings:get("PackMule.autoConfirmGroup")
+            or GL.GargulMasterLoot.Monitor:autoRolled(rollID)
+            or GL.GargulMasterLoot.Client:autoRolled(rollID)
+        ) then
             return;
         end
 
@@ -204,7 +207,7 @@ function PackMule:_init()
         if (self.LootChangedTimer) then
             GL:debug("Cancel PackMule.LootChangedTimer");
 
-            GL.Ace:CancelTimer(self.LootChangedTimer);
+            GL:cancelTimer(self.LootChangedTimer);
             self.LootChangedTimer = nil;
         end
 
@@ -239,6 +242,11 @@ function PackMule:processGroupLootItems(rollID)
         return;
     end
 
+    -- Gargul Master Loot owns every roll while it's active
+    if (GL.GargulMasterLoot and GL.GargulMasterLoot.Mode:isActive()) then
+        return;
+    end
+
     -- Check if the user has PackMule enabled for group loot
     if (not GL.Settings:get("PackMule.enabledForGroupLoot")) then
         return;
@@ -262,6 +270,76 @@ function PackMule:processGroupLootItems(rollID)
             RollOnLoot(rollID, GL.Data.Constants.GroupLootActions[target]);
         end
     end);
+end
+
+--- Whether an item may be automatically handled (PackMule quality rules, Gargul Master Loot)
+---
+---@param Details table Item details as returned by GL:onItemLoadDo
+---@param itemID number
+---@param context string "master", "group" or "gml" (Gargul Master Loot)
+---@return boolean
+function PackMule:isItemPassable(Details, itemID, context)
+    if (type(Details) ~= "table" or not Details.quality) then
+        return false;
+    end
+
+    local bindType = Details.bindType or GL.LE_ITEM_BIND_NONE;
+    local bindOnPickup = GL:inTable({ GL.LE_ITEM_BIND_ON_ACQUIRE, GL.LE_ITEM_BIND_QUEST, }, bindType);
+
+    -- Check whether the item is whitelisted
+    if (GL:inTable(GL.Data.Constants.TradableItems, itemID)) then
+        return true;
+    end
+
+    -- We ignore legendary+ loot for obvious reasons
+    if (Details.quality >= 5) then
+        return false;
+    end
+
+    -- When group looting we have some additional rules
+    if (context ~= "master") then
+        -- Skip companion pets in group loot even if they're BoE!
+        if (Details.classID == GL.LE_ITEM_CLASS_MISCELLANEOUS
+            and Details.subclassID == GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET
+        ) then
+            return false;
+        end
+
+        -- Always skip recipes and quest items
+        if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
+            return false;
+        end
+    end
+
+    -- Untradable items are skipped in quality rules whether they're BoP or not!
+    if (GL:inTable(GL.Data.Constants.UntradableItems, itemID)) then
+        return false;
+    end
+
+    -- The item is not BoP so we can safely PackMule it
+    if (not bindOnPickup) then
+        return true;
+    end
+
+    -- Recipes and Quest Items are skipped in quality rules
+    if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
+        return false;
+    end
+
+    -- Retail BoP items can't be traded when they're an upgrade for whoever looted them,
+    -- so Gargul Master Loot can't promise the master looter is able to hand them out
+    if (context == "gml" and GL.isRetail) then
+        return false;
+    end
+
+    -- PackMule doesn't pack BoP items unless in a raid or heroic instance
+    if (not GL.User.isInRaid
+        and not self.playerIsInHeroicInstance ---@todo: ADD ALL RAID FORMS TO THIS TO REPLACE isInRaid
+    ) then
+        return false;
+    end
+
+    return true;
 end
 
 --- Check if an item ID is ignored by default by PackMule (displayed in chat)
@@ -336,14 +414,14 @@ function PackMule:isItemIDIgnored(itemID, callback)
     end);
 
     -- Just in case the callback fails
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(2, nil, function ()
         self.getValidRules = OriginalGetValidRulesFunction;
         GL.GetLootMethod = oldGetLootMethod;
         GL.User.isMasterLooter = oldIsMasterLooter;
         GL.User.isInGroup = oldIsInGroup;
         GL.User.isInRaid = oldIsInRaid;
         GL.User.isInParty = oldIsInParty;
-    end, 2);
+    end);
 end
 
 ---@param itemID number
@@ -395,13 +473,13 @@ function PackMule:currentTargetForItemForGroupOrMaster(itemID, callback)
     end);
 
     -- Just in case the callback fails
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(2, nil, function ()
         GL.GetLootMethod = oldGetLootMethod;
         GL.User.isMasterLooter = oldIsMasterLooter;
         GL.User.isInGroup = oldIsInGroup;
         GL.User.isInRaid = oldIsInRaid;
         GL.User.isInParty = oldIsInParty;
-    end, 2);
+    end);
 end
 
 --- Disable PackMule after leaving a group
@@ -582,8 +660,7 @@ function PackMule:giveMasterLoot(itemIndex, playerIndex, itemLink, playerName)
     GL:after(1.5, "PackMule.Handout." .. handoutID, function ()
         local Handout = self.PendingHandouts[handoutID];
 
-        -- Drops the registry entry AND clears this hand-out's unique timer from
-        -- GL.Timers (it never gets reused, so it'd otherwise linger as a dead entry).
+        -- Drop the hand-out from the registry. The one-shot has already cleared its timer.
         self:resolveHandout(handoutID);
 
         if (not Handout
@@ -665,7 +742,7 @@ function PackMule:lootReady()
 
                 target = GL:formatPlayerName(target);
                 for playerIndex = 1, GL.GetNumGroupMembers() do
-                    if (GL:iEquals(GL.GetMasterLootCandidate(itemIndex, playerIndex) or "", target)) then
+                    if (GL:playerNamesMatch(GL:groupMemberIdentity(GL.GetMasterLootCandidate(itemIndex, playerIndex)) or "", target)) then
                         self:giveMasterLoot(itemIndex, playerIndex, itemLink, target);
                         return;
                     end
@@ -795,58 +872,16 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
                 local bindOnPickup = GL:inTable({ GL.LE_ITEM_BIND_ON_ACQUIRE, GL.LE_ITEM_BIND_QUEST, }, bindType);
 
                 local ruleApplies = (function ()
-                    -- Check whether the item is whitelisted
-                    if (GL:inTable(GL.Data.Constants.TradableItems, itemID)) then
-                        return true;
-                    end
-
-                    -- We ignore legendary+ loot for obvious reasons
-                    if (Details.quality >= 5) then
+                    if (not self:isItemPassable(Details, itemID, GL.User.isMasterLooter and "master" or "group")) then
                         return false;
-                    end
-
-                    -- When group looting we have some additional rules
-                    if (not GL.User.isMasterLooter) then
-                        -- Skip companion pets in group loot even if they're BoE!
-                        if (Details.classID == GL.LE_ITEM_CLASS_MISCELLANEOUS
-                            and Details.subclassID == GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET
-                        ) then
-                            return false;
-                        end
-
-                        -- Always skip recipes and quest items
-                        if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
-                            return false;
-                        end
-                    end
-
-                    -- Untradable items are skipped in quality rules whether they're BoP or not!
-                    if (GL:inTable(GL.Data.Constants.UntradableItems, itemID)) then
-                        return false;
-                    end
-
-                    -- The item is not BoP so we can safely PackMule it
-                    if (not bindOnPickup) then
-                        return true;
                     end
 
                     -- When in group loot never auto need anything that's BoP unless you have lead or assist!
-                    if (not GL.User.isMasterLooter
+                    if (bindOnPickup
+                        and not GL.User.isMasterLooter
                         and not GL.User.hasAssist
                         and not GL.Settings:get("PackMule.needWithoutAssist")
                         and strfind(target, L["NEED"])
-                    ) then
-                        return false;
-                    end
-
-                    -- Recipes and Quest Items are skipped in quality rules
-                    if (GL:inTable(self.itemClassIDsToIgnore, Details.classID)) then
-                        return false;
-                    end
-
-                    -- PackMule doesn't pack BoP items unless in a raid or heroic instance
-                    if (not GL.User.isInRaid
-                        and not self.playerIsInHeroicInstance ---@todo: ADD ALL RAID FORMS TO THIS TO REPLACE isInRaid
                     ) then
                         return false;
                     end
@@ -878,7 +913,21 @@ function PackMule:getTargetForItem(itemLinkOrId, callback)
         local Targets = {};
 
         -- Commas separate entries so names can contain spaces, older rules use spaces
-        local RuleTargets = GL:explode(ruleTarget, strfind(ruleTarget, ",", 1, true) and "," or " ");
+        local separator = strfind(ruleTarget, ",", 1, true) and "," or " ";
+
+        -- Forever names contain a space ("Cline Gloomhaunt"), so a comma-less rule is one name unless it only holds placeholders
+        if (GL.isForever and separator == " ") then
+            local Placeholders = { L["SELF"], L["DE"], L["RR"], L["RANDOM"], L["PASS"], L["GREED"], L["NEED"], L["IGNORE"], };
+
+            for _, word in pairs(GL:explode(ruleTarget, " ")) do
+                if (word ~= "" and not GL:inTable(Placeholders, (word:gsub("!", "")))) then
+                    separator = ",";
+                    break;
+                end
+            end
+        end
+
+        local RuleTargets = GL:explode(ruleTarget, separator);
         local GroupMemberNames = GL.User:groupMemberNames(true);
 
         for _, ruleTarget in pairs(RuleTargets) do
@@ -1246,7 +1295,7 @@ function PackMule:roundRobinTargetForRule(Rule)
 
     -- Something else went wrong, this shouldn't be possible!
     if (not targetPlayer) then
-        return GL:error("Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!");
+        return GL:error(L["Something went wrong determining a target in 'roundRobinTargetForRule'. Contact support!"]);
     end
 
     self.RoundRobinItems[ruleID][targetPlayer] = 1;
@@ -1285,9 +1334,9 @@ function PackMule:assignLootToPlayer(itemID, playerName)
         local candidate = GL.GetMasterLootCandidate(itemIndex, Player.index);
 
         if (candidate) then
-            candidate = GL:addRealm(candidate);
+            candidate = GL:addRealm(GL:groupMemberIdentity(candidate));
 
-            if (candidate and GL:iEquals(candidate, playerName)) then
+            if (candidate and GL:playerNamesMatch(candidate, playerName)) then
                 playerIndex = Player.index;
                 break;
             end
@@ -1315,7 +1364,9 @@ function PackMule:assignLootToPlayer(itemID, playerName)
     self:giveMasterLoot(itemIndex, playerIndex, GetLootSlotLink(itemIndex), playerName);
 
     -- Make sure the event listener doesn't linger
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(1, nil, function ()
         GL.Events:unregister(eventID);
-    end, 1);
+    end);
 end
+
+GL:registerForInit(PackMule);

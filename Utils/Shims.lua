@@ -10,6 +10,7 @@ GL.IsAddOnLoaded = IsAddOnLoaded or C_AddOns.IsAddOnLoaded;
 
 -- Container
 GL.GetContainerNumSlots = GetContainerNumSlots or C_Container.GetContainerNumSlots;
+GL.GetContainerNumFreeSlots = GetContainerNumFreeSlots or C_Container.GetContainerNumFreeSlots;
 GL.UseContainerItem = UseContainerItem or C_Container.UseContainerItem;
 
 -- CurrencyInfo
@@ -231,6 +232,9 @@ GL.LE_ITEM_CLASS_MISCELLANEOUS = LE_ITEM_CLASS_MISCELLANEOUS or (GL.Enum and GL.
 -- Numeric value 2 per wowpedia GetLootSlotType
 GL.LOOT_SLOT_MONEY = LOOT_SLOT_MONEY or (GL.Enum and GL.Enum.LootSlotType and GL.Enum.LootSlotType.Money) or 2;
 
+-- Number of buttons in the default loot frame (LOOTFRAME_NUMBUTTONS is nil on Forever)
+GL.LOOTFRAME_NUMBUTTONS = tonumber(LOOTFRAME_NUMBUTTONS) or 4;
+
 -- Item bind types (Enum.ItemBind.* may not exist in all clients)
 -- Numeric values: None=0, OnAcquire=1, Quest=4 (verified in-game)
 GL.LE_ITEM_BIND_NONE = (GL.Enum and GL.Enum.ItemBind and GL.Enum.ItemBind.None) or 0;
@@ -241,7 +245,10 @@ GL.LE_ITEM_BIND_QUEST = (GL.Enum and GL.Enum.ItemBind and GL.Enum.ItemBind.Quest
 GL.LE_ITEM_MISCELLANEOUS_SUBCLASS_COMPANION_PET = (GL.Enum and GL.Enum.ItemMiscellaneousSubclass and GL.Enum.ItemMiscellaneousSubclass.CompanionPet) or 2;
 
 -- PartyInfo
-GL.InviteUnit = InviteUnit or C_PartyInfo.InviteUnit;
+local inviteUnit = InviteUnit or C_PartyInfo.InviteUnit;
+GL.InviteUnit = function (name)
+    return inviteUnit(GL:unitPlayerName(name));
+end;
 
 -- UI reload: C_UI.Reload exists from 1.13.2+, ReloadUI is legacy alias
 GL.ReloadUI = C_UI and C_UI.Reload or ReloadUI;
@@ -252,6 +259,14 @@ GL.ReloadUI = C_UI and C_UI.Reload or ReloadUI;
 ---
 ---@test /script _G.Gargul.SetLootMethod("master", _G.Gargul.User.name, "common");
 GL.SetLootMethod = function (method, player, threshold)
+    if (UnitAffectingCombat("player")) then
+        return GL:afterCombatDo(function ()
+            GL.SetLootMethod(method, player, threshold);
+        end);
+    end
+
+    player = player and GL:storedPlayerName(player) or nil;
+
     if (not GL.User.isInGroup) then
         return print(ERR_NOT_IN_GROUP);
     end
@@ -271,12 +286,6 @@ GL.SetLootMethod = function (method, player, threshold)
     local unregisterEventTimer = "SetLootMethodUnregisterEvent";
     local delayedSetThresholdTimer = "SetLootMethodSetThresholdDelay";
     GL:cancelTimer{ unregisterEventTimer, delayedSetThresholdTimer };
-
-    if (UnitAffectingCombat("player")) then
-        return GL:afterCombatDo(function ()
-            GL.SetLootMethod(method, player, threshold);
-        end);
-    end
 
     if (threshold) then
         local skipSetLootMethod = (function ()

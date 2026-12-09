@@ -17,36 +17,39 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "Welcome",
     Sections = {
-        { "|c00A79EFFWELCOME|r", "Welcome", },
-        { "General", "General", },
-        { "Minimap Icon", "MinimapButton", },
-        { "Softres", "SoftRes", },
-        { "TMB and DFT", "TMB", },
-        GL.GDKPIsAllowed and { "GDKP", "GDKP", } or nil,
-        GL.GDKPIsAllowed and { "    Communication", "GDKPCommunication", } or nil,
-        GL.GDKPIsAllowed and { "    Prices", "GDKPPrices", } or nil,
-        GL.GDKPIsAllowed and { "    Mutators", "GDKPMutators", } or nil,
-        GL.GDKPIsAllowed and { "    Queues", "GDKPQueues", } or nil,
-        { "Dropped Loot", "DroppedLoot", },
-        { "Exporting Loot", "ExportingLoot", },
-        { "Loot trade timers", "LootTradeTimers", },
-        { "Autoloot with PackMule", "PackMule", },
-        { "    Item Rules", "PackMuleRules", },
-        { "    Ignored Items", "PackMuleIgnores", },
+        { "|c00A79EFF" .. L["WELCOME"] .. "|r", "Welcome", },
+        { L["General"], "General", },
+        { L["Minimap Icon"], "MinimapButton", },
+        { L["Softres"], "SoftRes", },
+        { L["TMB and DFT"], "TMB", },
+        { L["GDKP"], "GDKP", },
+        { "    " .. L["Communication"], "GDKPCommunication", },
+        { "    " .. L["Prices"], "GDKPPrices", },
+        { "    " .. L["Mutators"], "GDKPMutators", },
+        { "    " .. L["Queues"], "GDKPQueues", },
+        { L["Dropped Loot"], "DroppedLoot", },
+        { L["Exporting Loot"], "ExportingLoot", },
+        { L["Loot trade timers"], "LootTradeTimers", },
+        { L["Autoloot with PackMule"], "PackMule", },
+        { "    " .. L["Item Rules"], "PackMuleRules", },
+        { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { "|c00A79EFFADVANCED|r", "Advanced", },
-        { "Master Looting", "MasterLooting", },
-        { "    Roll Tracking", "RollTracking", },
-        { "    Awarding Loot", "AwardingLoot", },
-        { "Shortcut Keys", "ShortcutKeys", },
-        { "Trade Announcements", "TradeAnnouncements", },
-        { "Rolling", "Rolling", },
-        { "    Auto Roll Rules", "AutoRollRules", },
-        { "Loot Highlighting", "LootHighlighting", },
-        { "Boosted Rolls", "BoostedRolls", },
-        { "Plus Ones", "PlusOnes", },
+        { "|c00A79EFF" .. L["ADVANCED"] .. "|r", "Advanced", },
+        { L["Master Looting"], "MasterLooting", },
+        { "    " .. L["Roll Tracking"], "RollTracking", },
+        { "    " .. L["Awarding Loot"], "AwardingLoot", },
+        { "    " .. L["Loot Council"], "LootCouncil", },
+        { "    " .. L["Gargul Master Loot"], "GargulMasterLoot", },
+        { "        " .. L["Item Rules"], "GargulMasterLootItemRules", },
+        { L["Shortcut Keys"], "ShortcutKeys", },
+        { L["Trade Announcements"], "TradeAnnouncements", },
+        { L["Rolling"], "Rolling", },
+        { "    " .. L["Auto Roll Rules"], "AutoRollRules", },
+        { L["Loot Highlighting"], "LootHighlighting", },
+        { L["Boosted Rolls"], "BoostedRolls", },
+        { L["Plus Ones"], "PlusOnes", },
         { "", "", },
-        { "Slash Commands", "SlashCommands", },
+        { L["Slash Commands"], "SlashCommands", },
     },
     SectionIndexes = false,
 };
@@ -168,7 +171,7 @@ function Overview:draw(section, onCloseCallback)
     SecondColumn:AddChild(HorizontalSpacer);
 
     local ChangelogButton = GL.AceGUI:Create("Button");
-    ChangelogButton:SetText("Changelog");
+    ChangelogButton:SetText(L["Changelog"]);
     ChangelogButton:SetCallback("OnClick", function ()
         GL.Interface.Changelog:draw();
         self:close(function ()
@@ -411,7 +414,7 @@ function Overview:showSection(section)
     -- Add a link to our wiki when available
     if (not GL:empty(SectionClass.wikiUrl)) then
         local MoreInfoLabel = GL.AceGUI:Create("Label");
-        MoreInfoLabel:SetText("\nVisit our Wiki for more info:\n");
+        MoreInfoLabel:SetText(L["\nVisit our Wiki for more info:\n"]);
         MoreInfoLabel:SetFontObject(_G.GameFontNormal);
         MoreInfoLabel:SetFullWidth(true);
         ScrollFrame:AddChild(MoreInfoLabel);
@@ -437,12 +440,12 @@ function Overview:showSection(section)
 
     -- Highlight the correct section in the table on the left
     -- This delay is necessary because of how lib-st handles click and selection events
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.1, nil, function ()
         local Table = GL.Interface:get(self, "Table.Sections");
         if (Table and Table:GetSelection() ~= sectionIndex) then
             Table:SetSelection(sectionIndex);
         end
-    end, .1);
+    end);
 
     return true;
 end
@@ -529,5 +532,3 @@ function Overview:drawSpacer(Parent, width, height)
     Spacer:SetHeight(height);
     Parent:AddChild(Spacer);
 end
-
-GL:debug("Interface/Settings/Overview.lua");

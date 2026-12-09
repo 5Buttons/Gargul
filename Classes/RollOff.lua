@@ -198,6 +198,7 @@ function RollOff:announceStart(itemLink, time, note)
             g = self.gearSessionID,
             SupportedRolls = GL.Settings:get("RollTracking.Brackets", {}) or {},
             b = b,
+            lc = GL.LootCouncil:payloadForStart(itemLink),
         },
         channel = "GROUP",
     }):send();
@@ -490,6 +491,8 @@ function RollOff:start(CommMessage)
             self.CurrentRollOff.bth = content.bth;
             self.CurrentRollOff.boostedRollIdentifier = boostedRollIdentifier;
 
+            GL.LootCouncil:beginSession(content.lc, CommMessage.Sender, Details.link);
+
             self.inProgress = true;
             self.pendingStart = false;
             GL:cancelTimer("RollOff.startWatchdog");
@@ -507,18 +510,20 @@ function RollOff:start(CommMessage)
             local autoRollHandled, autoRollAction = GL.AutoRoll:onRollStart(Details.link, Details.id, SupportedRolls);
 
             -- Don't show the roll UI if the user disabled it, or if Auto Roll handled it (pass always hides; roll hides when closeAfterRoll)
-            if (GL.Settings:get("Rolling.showRollOffWindow"))
-                and not (autoRollHandled and (autoRollAction == "passed" or GL.Settings:get("Rolling.closeAfterRoll")))
-            then
+            if (GL.LootCouncil:userIsMember()
+                or (GL.Settings:get("Rolling.showRollOffWindow")
+                    and not (autoRollHandled and (autoRollAction == "passed" or GL.Settings:get("Rolling.closeAfterRoll")))
+                )
+            ) then
                 GL.RollerUI:show(time, Details.link, Details.icon, content.note, SupportedRolls, content.bth, self.CurrentRollOff.boostedRollIdentifier, autoRollHandled and autoRollAction == "rolled");
             elseif (autoRollHandled and autoRollAction == "rolled") then
                 GL.RollerUI:showRollAcceptedNotification();
             end
 
             -- Make sure the rolloff stops when time is up
-            self.StopRollOffTimer = GL.Ace:ScheduleTimer(function ()
+            self.StopRollOffTimer = GL:after(time, nil, function ()
                 self:stop();
-            end, time);
+            end);
 
             -- Send a countdown in chat when enabled
             local numberOfSecondsToCountdown = GL.Settings:get("MasterLooting.numberOfSecondsToCountdown", 5);
@@ -528,11 +533,11 @@ function RollOff:start(CommMessage)
             ) then
                 local SecondsAnnounced = {};
 
-                self.InitiateCountDownTimer = GL.Ace:ScheduleTimer(function ()
-                    self.CountDownTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+                self.InitiateCountDownTimer = GL:after(time - numberOfSecondsToCountdown - 2, nil, function ()
+                    self.CountDownTimer = GL:interval(.2, "RollOff.CountDownTimer", function ()
                         GL:debug("Run RollOff.CountDownTimer");
 
-                        local secondsLeft = math.ceil(GL.Ace:TimeLeft(self.StopRollOffTimer));
+                        local secondsLeft = math.ceil(GL:timeLeft(self.StopRollOffTimer));
                         if (secondsLeft <= numberOfSecondsToCountdown
                             and secondsLeft > 0
                             and not SecondsAnnounced[secondsLeft]
@@ -544,12 +549,12 @@ function RollOff:start(CommMessage)
                             if (GL.Settings:get("MasterLooting.announceCountdownOnce")) then
                                 GL:debug("Cancel RollOff.CountDownTimer");
 
-                                GL.Ace:CancelTimer(self.CountDownTimer);
+                                GL:cancelTimer(self.CountDownTimer);
                                 self.CountDownTimer = nil;
                             end
                         end
-                    end, .2);
-                end, time - numberOfSecondsToCountdown - 2);
+                    end);
+                end);
             end
 
             local notifyOnItemOfInterest = GL.Settings:get("Rolling.notifyOnItemOfInterest");
@@ -735,9 +740,9 @@ function RollOff:requestBoostedRanges(CommMessage, hash)
         end,
     }):send();
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(10, nil, function ()
         self.pendingBoostedRangeRequests[requestKey] = nil;
-    end, 10);
+    end);
 end
 
 --- Reply to a whispered request for our currently cached boosted-roll range map
@@ -801,19 +806,19 @@ function RollOff:stop(CommMessage)
     end
 
     -- We stop listening for rolls one second after the rolloff ends just in case there is server lag/jitter
-    self.rollListenerCancelTimerID = GL.Ace:ScheduleTimer(function ()
+    self.rollListenerCancelTimerID = GL:after(GL.Settings:get("RollTracking.rollOffEndLeeway", 1), nil, function ()
         self:stopListeningForRolls();
-    end, GL.Settings:get("RollTracking.rollOffEndLeeway", 1));
+    end);
 
     if (self.InitiateCountDownTimer) then
-        GL.Ace:CancelTimer(self.InitiateCountDownTimer);
+        GL:cancelTimer(self.InitiateCountDownTimer);
         self.InitiateCountDownTimer = nil;
     end
 
     if (self.CountDownTimer) then
         GL:debug("Cancel RollOff.CountDownTimer");
 
-        GL.Ace:CancelTimer(self.CountDownTimer);
+        GL:cancelTimer(self.CountDownTimer);
         self.CountDownTimer = nil;
     end
 
@@ -821,7 +826,7 @@ function RollOff:stop(CommMessage)
     GL:playSound(GL.SOUNDKIT.RAID_WARNING, "SFX");
 
     RollOff.inProgress = false;
-    GL.Ace:CancelTimer(RollOff.StopRollOffTimer);
+    GL:cancelTimer(RollOff.StopRollOffTimer);
 
     GL.RollerUI:rollOffStopped();
 
@@ -885,6 +890,11 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
             end
 
+            -- Add a +1 if that's expected for this roll bracket
+            if (addPlusOne) then
+                GL.PlusOnes:addPlusOnes(roller);
+            end
+
             -- Add the player we awarded the item to to the item's tooltip
             GL.AwardedLoot:addWinner({
                 winner = roller,
@@ -893,12 +903,9 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 BRCost = BRCost,
                 Rolls = Rolls,
                 RollBracket = RollBracket,
+                LootCouncil = GL.LootCouncil:awardDetails(roller),
             });
-
-            -- Add a +1 if that's expected for this roll bracket
-            if (addPlusOne) then
-                GL.PlusOnes:addPlusOnes(roller);
-            end
+            GL.LootCouncil:endSession();
 
             -- Deduct Boosted Roll points if needed
             if (softresBR) then
@@ -968,7 +975,9 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                     BRCost = BRCost,
                     Rolls = Rolls,
                     RollBracket = RollBracket,
+                    LootCouncil = GL.LootCouncil:awardDetails(roller),
                 });
+                GL.LootCouncil:endSession();
 
                 GL.MasterLooterUI:closeReopenMasterLooterUIButton();
 
@@ -996,6 +1005,8 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                 GL:formatPlayerName(player, { colorize = true, })
             ),
             OnYes = function ()
+                player = GL:addRealm(player);
+
                 local OSCheckBox = GL.Interface:get(GL.Interface.Dialogs.AwardDialog, "CheckBox.OffSpec");
                 if (OSCheckBox) then
                     isOS = GL:toboolean(OSCheckBox:GetValue());
@@ -1006,12 +1017,12 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                     addPlusOne = GL:toboolean(addPlusOneCheckBox:GetValue());
 
                     if (addPlusOne) then
-                        GL.PlusOnes:addPlusOnes(roller);
+                        GL.PlusOnes:addPlusOnes(player);
                     end
                 end
 
                 if (softresBR) then
-                    BRCost = GL.BoostedRolls:consumeSoftresBonus(roller, GL:getItemIDFromLink(itemLink));
+                    BRCost = GL.BoostedRolls:consumeSoftresBonus(player, GL:getItemIDFromLink(itemLink));
 
                     if (BRCost) then
                         GL.Interface.BoostedRolls.Overview:refreshTable();
@@ -1022,7 +1033,7 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
                         BRCost = GL.BoostedRolls:toPoints(boostedRollCostEditBox:GetText());
 
                         if (BRCost) then
-                            GL.BoostedRolls:modifyPoints(roller, -BRCost);
+                            GL.BoostedRolls:modifyPoints(player, -BRCost);
                             GL.Interface.BoostedRolls.Overview:refreshTable();
                         end
                     end
@@ -1030,13 +1041,15 @@ function RollOff:award(roller, itemLink, RollBracket, identicalRollDetected)
 
                 -- Add the player we awarded the item to to the item's tooltip
                 GL.AwardedLoot:addWinner({
-                    winner = roller,
+                    winner = player,
                     itemLink = itemLink,
                     isOS = isOS,
                     BRCost = BRCost,
                     Rolls = Rolls,
                     RollBracket = RollBracket,
+                    LootCouncil = GL.LootCouncil:awardDetails(player),
                 });
+                GL.LootCouncil:endSession();
 
                 GL.MasterLooterUI:closeReopenMasterLooterUIButton();
 
@@ -1060,7 +1073,7 @@ end
 function RollOff:listenForRolls()
     -- Make sure the timer to cancel listening for rolls is cancelled
     if (self.rollListenerCancelTimerID) then
-        GL.Ace:CancelTimer(self.rollListenerCancelTimerID);
+        GL:cancelTimer(self.rollListenerCancelTimerID);
     end
 
     if (self.listeningForRolls) then
@@ -1079,7 +1092,7 @@ end
 ---@return nil
 function RollOff:stopListeningForRolls()
     if (self.rollListenerCancelTimerID) then
-        GL.Ace:CancelTimer(self.rollListenerCancelTimerID);
+        GL:cancelTimer(self.rollListenerCancelTimerID);
     end
 
     self.listeningForRolls = false;
@@ -1104,6 +1117,8 @@ function RollOff:processRoll(message)
         low = tonumber(low) or 0;
         high = tonumber(high) or 0;
 
+        local rollerName = GL:groupMemberIdentity(GL:formatPlayerName(roller));
+
         local RollType = (function ()
             for _, RollType in pairs(GL.Settings:get("RollTracking.Brackets", {})) do
                 if (low == RollType[2]
@@ -1122,7 +1137,7 @@ function RollOff:processRoll(message)
             and GL.BoostedRolls:available()
             and GL.BoostedRolls:isBoostedRoll(low, high)
         ) then
-            local points = GL.BoostedRolls:getPoints(roller);
+            local points = GL.BoostedRolls:getPoints(rollerName);
             local allowedMinimumRoll = GL.BoostedRolls:minBoostedRoll(points);
             local allowedMaximumRoll = GL.BoostedRolls:maxBoostedRoll(points);
 
@@ -1148,12 +1163,10 @@ function RollOff:processRoll(message)
             RollType[4] = 10;
         end
 
-        local rollerName = GL:formatPlayerName(roller);
-
         --- Make sure the person who rolled is in our group
         for _, Player in pairs(GL.User:groupMembers()) do
             -- Rolls don't include a realm reference of any sort sadly
-            if (GL:iEquals(rollerName, Player.name)) then
+            if (GL:playerNamesMatch(rollerName, Player.name)) then
                 Roll = {
                     player = GL:nameIsUnique(Player.name) and GL:formatPlayerName(Player.fqn) or roller, -- Make sure to not assume the wrong realm-specific name!
                     class = Player.class,
@@ -1184,8 +1197,8 @@ function RollOff:processRoll(message)
         GL.BoostedRolls:consumeSoftresBonus(Roll.player, self.CurrentRollOff.itemID);
     end
 
-    if (GL:iEquals(Roll.player, GL.User.fqn)
-        or GL:iEquals(Roll.player, GL.User.name)
+    if (GL:playerNamesMatch(Roll.player, GL.User.fqn)
+        or GL:playerNamesMatch(Roll.player, GL.User.name)
     ) then
         self:sendEquippedGearIfNeeded(self.CurrentRollOff.initiator);
     end
@@ -1564,8 +1577,8 @@ end
 ---@param playerFQN string
 ---@return string|nil
 function RollOff:inspectUnitForPlayer(playerFQN)
-    if (GL:iEquals(playerFQN, GL.User.fqn)
-        or GL:iEquals(playerFQN, GL.User.name)
+    if (GL:playerNamesMatch(playerFQN, GL.User.fqn)
+        or GL:playerNamesMatch(playerFQN, GL.User.name)
     ) then
         return "player";
     end
@@ -1982,6 +1995,7 @@ function RollOff:buildSortedRollData()
             amount = Roll.amount,
             plusOnes = plusOnes,
             plusOnesRaw = plusOnes or 0,
+            votes = GL.LootCouncil:votesFor(Roll.player),
             classification = Roll.classification,
             sortPriority = rollPriority,
             rollNotes = rollNotes,
@@ -1989,7 +2003,13 @@ function RollOff:buildSortedRollData()
         });
     end
 
+    local sortByVotes = GL.LootCouncil:sortByVotes();
+
     table.sort(EnrichedRolls, function (a, b)
+        if (sortByVotes and a.votes ~= b.votes) then
+            return a.votes > b.votes;
+        end
+
         if (a.sortPriority ~= b.sortPriority) then
             return a.sortPriority < b.sortPriority;
         end
@@ -2017,6 +2037,20 @@ function RollOff:refreshRollsTable()
 
     if (not RollsTable) then
         return;
+    end
+
+    -- The votes column and sort order depend on the loot council session
+    local columnsKey = ("%s%s"):format(tostring(GL.LootCouncil:active()), tostring(GL.LootCouncil:sortByVotes()));
+    if (GL.MasterLooterUI.columnsKey ~= columnsKey) then
+        RollsTable:SetDisplayCols(GL.MasterLooterUI:tableColumns());
+    end
+
+    -- Remember the selected player, a late vote can change the order
+    local selectedPlayer;
+    local selectedRow = RollsTable:GetSelection();
+    if (selectedRow) then
+        local SelectedData = RollsTable:GetRow(selectedRow);
+        selectedPlayer = SelectedData and SelectedData.cols and SelectedData.cols[1] and SelectedData.cols[1].value;
     end
 
     local EnrichedRolls = self:buildSortedRollData();
@@ -2048,10 +2082,18 @@ function RollOff:refreshRollsTable()
                     color = GL:classRGBAColor(Entry.class),
                 },
                 {
+                    value = Entry.votes > 0 and Entry.votes or "",
+                    color = GL:classRGBAColor(Entry.class),
+                    _player = Entry.player,
+                },
+                {
                     value = Entry.sortPriority,
                 },
                 {
                     value = Entry.plusOnesRaw,
+                },
+                {
+                    value = Entry.votes,
                 },
                 {
                     value = Gear.leftLink,
@@ -2074,6 +2116,18 @@ function RollOff:refreshRollsTable()
 
     RollsTable:SetData(RollTableData);
     RollsTable:SortData();
+
+    if (selectedPlayer) then
+        local selection;
+        for realrow, rowData in ipairs(RollTableData) do
+            if (rowData.cols[1].value == selectedPlayer) then
+                selection = realrow;
+                break;
+            end
+        end
+
+        RollsTable:SetSelection(selection);
+    end
 end
 
 -- Reset the last rolloff. This happens when the master looter

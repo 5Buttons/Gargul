@@ -71,7 +71,7 @@ function Overview:_init()
             if (not self.isVisible) then return; end
             self:refreshLedger();
             self.styleWindowAfterResize();
-        end, .1);
+        end);
     end);
 
     GL.Events:register({
@@ -155,10 +155,6 @@ end
 
 ---@return nil
 function Overview:open()
-    if (not GL.GDKPIsAllowed) then
-        return GL:error(L["GDKP raids are not allowed in this version of World of Warcraft"]);
-    end
-
     local Window = Interface:get(self, "GDKPOverview");
 
     if (not Window) then
@@ -401,7 +397,7 @@ function Overview:build()
             end
 
             GL.Interface.Dialogs.ConfirmWithSingleInputDialog:open({
-                question = "Search by item name or player name",
+                question = L["Search by item name or player name"],
                 OnYes = function (phrase)
                     if (GL:empty(phrase)) then
                         return;
@@ -529,9 +525,9 @@ function Overview:build()
         self.styleWindowAfterResize();
     end
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.05, nil, function ()
         self.styleWindowAfterResize();
-    end, .05);
+    end);
 
     return Window;
 end
@@ -1107,11 +1103,11 @@ function Overview:refreshSessions()
     -- Highlight the correct section in the table on the left
     -- This nasty delay is necessary because of how lib-st handles click and selection events
     Table:ClearSelection();
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.1, nil, function ()
         if (Table and Table:GetSelection() ~= selectedTableItem) then
             Table:SetSelection(selectedTableItem);
         end
-    end, .1);
+    end);
 
     Events:fire("GL.GDKP_OVERVIEW_SESSIONS_REFRESHED");
 end

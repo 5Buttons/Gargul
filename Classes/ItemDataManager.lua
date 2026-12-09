@@ -36,7 +36,7 @@ function ItemDataManager:isEnabled()
     end
 
     -- Otherwise check enable state
-    local enableState = GL.GetAddOnEnableState(GL.User.name, name);
+    local enableState = GL.GetAddOnEnableState(UnitName("player"), name);
     return enableState == 2;
 end
 
@@ -46,10 +46,10 @@ end
 function ItemDataManager:enable()
     if (C_AddOns and C_AddOns.EnableAddOn) then
         -- Retail: enable for this character
-        C_AddOns.EnableAddOn("Gargul_ItemData", GL.User.name);
+        C_AddOns.EnableAddOn("Gargul_ItemData", UnitName("player"));
     elseif (EnableAddOn) then
         -- Classic: enable for this character
-        EnableAddOn("Gargul_ItemData", GL.User.name);
+        EnableAddOn("Gargul_ItemData", UnitName("player"));
     else
         return false;
     end
@@ -128,10 +128,10 @@ function ItemDataManager:promptSetup()
     local needsReload = needsEnable;
 
     GL.Dialog("ItemDataSetup")
-        :setMessage("Enable item search?\n\nThis lets you search for items by name in the Auto Roll rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat.")
+        :setMessage(L["Enable item search?\n\nThis lets you search for items by name in Gargul's item rules. The first scan takes a few minutes while item data is downloaded. You can keep playing normally during this process, as it will be paused during combat."])
         :setButtons({
             {
-                label = needsReload and "Enable & Reload" or "Start Scan",
+                label = needsReload and L["Enable & Reload"] or L["Start Scan"],
                 onClick = function ()
                     if (needsEnable) then
                         self:enable();
@@ -155,7 +155,7 @@ function ItemDataManager:promptSetup()
                 end,
             },
             {
-                label = "No Thanks",
+                label = L["No Thanks"],
             },
         })
         :setCloseOnEscape(true)
@@ -201,6 +201,31 @@ function ItemDataManager:search(query, maxResults, callback)
     end
 
     _G.Gargul_ItemData:search(query, maxResults, callback);
+end
+
+--- Every item ID in the item database with exactly this name, empty when item data isn't loaded
+---
+---@param name string
+---@return table
+function ItemDataManager:itemIDsNamed(name)
+    local itemIDs = {};
+    local ItemData = self:isLoaded() and _G.Gargul_ItemData;
+    if (type(name) ~= "string" or name == "" or not ItemData) then
+        return itemIDs;
+    end
+
+    -- ADDON_LOADED of a load on demand add-on can still be queued
+    if (not ItemData.DB) then
+        ItemData:_init();
+    end
+
+    for itemID, itemName in pairs(ItemData._items or {}) do
+        if (itemName == name) then
+            tinsert(itemIDs, itemID);
+        end
+    end
+
+    return itemIDs;
 end
 
 --- Get the number of cached items
@@ -259,3 +284,5 @@ function ItemDataManager:_init()
         end
     end
 end
+
+GL:registerForInit(ItemDataManager);

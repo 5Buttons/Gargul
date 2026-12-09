@@ -51,16 +51,16 @@ function BoostedRolls:_init()
         local maxWaitSeconds = 10;
 
         GL.Interface.BoostedRolls.Overview:refreshTable();
-        GL.Ace:CancelTimer(self.QueuedUpdateBroadcastTimer);
+        GL:cancelTimer(self.QueuedUpdateBroadcastTimer);
 
         self.QueuedUpdateFirstQueuedAt = self.QueuedUpdateFirstQueuedAt or GL.GetServerTime();
         local waitedSoFar = GL.GetServerTime() - self.QueuedUpdateFirstQueuedAt;
         local delay = math.max(0, math.min(debounceSeconds, maxWaitSeconds - waitedSoFar));
 
-        self.QueuedUpdateBroadcastTimer = GL.Ace:ScheduleTimer(function ()
+        self.QueuedUpdateBroadcastTimer = GL:after(delay, nil, function ()
             self.QueuedUpdateFirstQueuedAt = false;
             self:broadcastQueuedUpdates();
-        end, delay);
+        end);
     end);
 
     self:materializeData();
@@ -108,7 +108,7 @@ function BoostedRolls:playerIsTrusted(playerName)
     local trustedPlayerCSV = GL.Settings:get("BoostedRolls.automaticallyAcceptDataFrom", "");
     local TrustedPlayers = GL:explode(trustedPlayerCSV, ",");
     for _, player in pairs(TrustedPlayers) do
-        if (GL:iEquals(player, GL:formatPlayerName(playerName))) then
+        if (GL:playerNamesMatch(player, GL:formatPlayerName(playerName))) then
             return true;
         end
     end
@@ -156,8 +156,8 @@ function BoostedRolls:removePlayerFromTrusted(playerName)
     local fqn = GL:addRealm(playerName);
 
     for _, trustedPlayer in pairs(TrustedPlayers) do
-        if (not GL:iEquals(trustedPlayer, nameFormatted)
-            and not GL:iEquals(trustedPlayer, fqn)
+        if (not GL:playerNamesMatch(trustedPlayer, nameFormatted)
+            and not GL:playerNamesMatch(trustedPlayer, fqn)
         ) then
             table.insert(NewTrustedPlayers, trustedPlayer);
         end
@@ -1130,9 +1130,9 @@ function BoostedRolls:requestData()
     -- Keep the guard up for a bit instead of resetting it immediately, so that
     -- multiple requestData() calls in quick succession (e.g. repeated group-join events)
     -- don't all fire off a whisper
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(5, nil, function ()
         self.requestingData = false;
-    end, 5);
+    end);
 end
 
 --- Reply to a player's BoostedRolls data request
@@ -1403,3 +1403,6 @@ function BoostedRolls:handleWhisperCommand(_, message, sender)
 
     GL:sendChatMessage(chatMessage, "WHISPER", nil, sender);
 end
+
+-- materializeData stamps names with User.realm
+GL:registerForInit(BoostedRolls, { "User", });

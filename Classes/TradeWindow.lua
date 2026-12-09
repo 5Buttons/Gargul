@@ -293,7 +293,7 @@ function TradeWindow:open(playerName, callback, alwaysExecuteCallback)
 
     -- We're already trading with someone
     if (TradeFrame:IsShown()) then
-        local playerNameMatches = GL:iEquals(self.State.partner, playerName) or GL:iEquals(GL:stripRealm(self.State.partner), playerName);
+        local playerNameMatches = GL:playerNamesMatch(self.State.partner, playerName) or GL:playerNamesMatch(GL:stripRealm(self.State.partner), playerName);
 
         if (type(callback) == "function"
             and (alwaysExecuteCallback or playerNameMatches)
@@ -309,23 +309,23 @@ function TradeWindow:open(playerName, callback, alwaysExecuteCallback)
     if (type(callback) == "function") then
         -- Even with jitter/lag opening a trade window should never take longer than a second
         -- If it does take longer however then we delete the eventlistener manually
-        local timerID = GL.Ace:ScheduleTimer(function ()
+        local timerID = GL:after(1, nil, function ()
             GL.Events:unregister(TRADE_SHOW_LISTENER_ID);
 
             if (alwaysExecuteCallback) then
                 callback(false);
             end
-        end, 1);
+        end);
 
         GL.Events:register(TRADE_SHOW_LISTENER_ID, "GL.TRADE_SHOW", function ()
             -- Remove our trade window show event listener, we no longer need it
             GL.Events:unregister(TRADE_SHOW_LISTENER_ID);
 
             -- We can cancel our timer now
-            GL.Ace:CancelTimer(timerID);
+            GL:cancelTimer(timerID);
 
             -- Perform the callback
-            local playerNameMatches = GL:iEquals(self.State.partner, playerName) or GL:iEquals(GL:stripRealm(self.State.partner), playerName);
+            local playerNameMatches = GL:playerNamesMatch(self.State.partner, playerName) or GL:playerNamesMatch(GL:stripRealm(self.State.partner), playerName);
 
             if (alwaysExecuteCallback
                 or (TradeFrame:IsShown()
@@ -520,7 +520,9 @@ function TradeWindow:updateState()
     -- If the frame doesn't hold the player name that we set earlier then override it
     -- This should never happen and is nothing but a failsafe
     -- An empty frame is no reason to wipe a perfectly good partner name though
+    -- On Forever UnitName("NPC") holds the full name, the frame text might be hyphenated which the sanitizer mangles
     if (not GL:empty(partnerName)
+        and not (GL.isForever and not GL:empty(self.State.partner))
         and not GL:strStartsWith(self.State.partner, partnerName)
     ) then
         self.State.partner = partnerName;
@@ -1052,3 +1054,5 @@ function TradeWindow:announceTradeDetails(Details)
         ), channel, nil, recipient);
     end
 end
+
+GL:registerForInit(TradeWindow);

@@ -511,14 +511,9 @@ end
 function Interface:addCloseButton(Element)
     ---@type Button
     local Close = CreateFrame("Button", Element:GetName() .. ".Close", Element, "UIPanelCloseButton");
-    Close:SetSize(30, 30);
 
-    if (GL.isRetail) then
-        Close:SetScale(.6);
-        Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 2, -2);
-    else
-        Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 8, 5);
-    end
+    Close:SetSize(30, 30);
+    Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 8, 5);
 
     self:addTooltip(Close, L["Close"]);
 
@@ -528,6 +523,22 @@ function Interface:addCloseButton(Element)
     end);
 
     Element.CloseButton = Close;
+end
+
+---@param MinMax Frame A MaximizeMinimizeButtonFrameTemplate frame
+---@param Element Frame
+---@param inCorner boolean|nil Take the close button's spot instead of sitting left of it
+---@param classicX number|nil Override the corner x offset on clients with padded art
+---@param classicY number|nil Override the corner y offset on clients with padded art
+---@return nil
+function Interface:anchorMinMaxButton(MinMax, Element, inCorner, classicX, classicY)
+    if (inCorner) then
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", classicX or 8, classicY or 4);
+    else
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
+    end
 end
 
 ---@param Element Frame
@@ -607,7 +618,7 @@ function Interface:addMinimizeButton(Element, title)
 
     --[[ POSITION ACTION BUTTONS ]]
     MinimizedWindow.MoveButton:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", -18, 0);
-    MinimizedWindow.Maximize:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", 8, 4);
+    self:anchorMinMaxButton(MinimizedWindow.Maximize, MinimizedWindow, true);
 
     self:restorePosition(MinimizedWindow);
     self:restoreDimensions(MinimizedWindow);
@@ -737,7 +748,7 @@ function Interface:createWindow(
     name = name.name;
 
     if (not name) then
-        return GL:error("Gargul windows require a unique and descriptive name!");
+        return GL:error(L["Gargul windows require a unique and descriptive name!"]);
     end
 
     closeWithEscape = closeWithEscape ~= false;
@@ -847,7 +858,7 @@ function Interface:createWindow(
     end
 
     if (Window.Minimize and hideCloseButton) then
-        Window.Minimize:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 8, 4);
+        self:anchorMinMaxButton(Window.Minimize, Window, true);
     end
 
     _G[name] = Window;
@@ -1278,10 +1289,10 @@ function Interface:openScaler(Parent)
     Scaler.Slider.Input:SetText(currentStep);
 
     -- Guarantee that the scaler window is on the foreground
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.1, nil, function ()
         Scaler:SetFrameLevel(Parent:GetFrameLevel() + 100);
         Scaler:Show();
-    end, .1);
+    end);
 
     _G[self.scalerName] = Scaler;
 

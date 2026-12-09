@@ -153,6 +153,7 @@ function PlayerSelector:build()
         self.callback(player);
     end);
 
+    GL.Interface:set(self, "Ok", ConfirmButton);
     Window:AddChild(ConfirmButton);
 
     self:drawPlayersTable(TableFrame.frame);
@@ -186,7 +187,7 @@ function PlayerSelector:playersTableData(PlayerNames)
         for _, playerName in pairs(PlayerNames) do
             local realmlessPlayerName = GL:stripRealm(playerName);
 
-            if (GL:iEquals(realmlessMemberName, realmlessPlayerName)) then
+            if (GL:playerNamesMatch(realmlessMemberName, realmlessPlayerName)) then
                 tinsert(TableRows, {
                     cols = {
                         {

@@ -321,8 +321,13 @@ function GL:normalizeItem(ItemMixin)
     end
 
     -- Keep in mind that this data all refers to the base version of the item since we're using an ID
+    local itemInfoSource = ItemMixin:GetItemLink() or itemID;
+    if (not itemInfoSource) then
+        return false;
+    end
+
     local itemName, itemLink, itemQuality, itemLevel, _, _, _, _, itemEquipLoc,
-    itemTexture, _, classID, subclassID, bindType, _, _, _ = GL.GetItemInfo(ItemMixin:GetItemLink());
+    itemTexture, _, classID, subclassID, bindType, _, _, _ = GL.GetItemInfo(itemInfoSource);
 
     if (not itemLink) then
         return false;
@@ -542,28 +547,42 @@ end
 ---
 ---@return number Seconds or 0
 function GL:tooltipItemTradeTimeRemaining()
-    local timeRemainingLine;
-    local needle = self:createPattern(BIND_TRADE_TIME_REMAINING):gsub("%%s", ".*");
-    local itemIsSoulBound = false;
+    local Lines = {};
 
-    -- Attempt to find a tooltip line that holds the remaining trading time
     for i = 1, GL.TooltipFrame:NumLines() do
         local line = _G["GargulTooltipFrameTextLeft" .. i];
 
         if (line) then
-            timeRemainingLine = line:GetText() or "";
+            table.insert(Lines, line:GetText() or "");
+        end
+    end
 
-            -- The item is actually soulbound!
-            if (timeRemainingLine == ITEM_SOULBOUND) then
-                itemIsSoulBound = true;
-            end
+    return self:tradeTimeRemainingFromTooltipLines(Lines);
+end
 
-            -- The time remaining line was found, no need to continue searching!
-            if (timeRemainingLine:find(needle)) then
-                break;
-            end
+local tradeTimeNeedle;
 
-            timeRemainingLine = nil;
+--- See if there's time remaining to trade the item based on its tooltip lines
+---
+---@param Lines string[] Left text of each tooltip line
+---@return number Seconds or 0
+function GL:tradeTimeRemainingFromTooltipLines(Lines)
+    tradeTimeNeedle = tradeTimeNeedle or self:createPattern(BIND_TRADE_TIME_REMAINING):gsub("%%s", ".*");
+
+    local timeRemainingLine;
+    local itemIsSoulBound = false;
+
+    -- Attempt to find a tooltip line that holds the remaining trading time
+    for _, line in ipairs(Lines) do
+        -- The item is actually soulbound!
+        if (line == ITEM_SOULBOUND) then
+            itemIsSoulBound = true;
+        end
+
+        -- The time remaining line was found, no need to continue searching!
+        if (line:find(tradeTimeNeedle)) then
+            timeRemainingLine = line;
+            break;
         end
     end
 
@@ -616,17 +635,44 @@ function GL:itemTradeTimeRemaining(itemLinkOrID)
     return Results;
 end
 
+local tooltipInfoIsUsable = not GL.isLegacy and C_TooltipInfo and C_TooltipInfo.GetBagItem and true or false;
+
 --- Check how much time to trade is remaining on the given item in our bags
 ---
 ---@param bag number
 ---@param slot number
 ---@return number Seconds or 0
 function GL:inventoryItemTradeTimeRemaining(bag, slot)
-    GL.TooltipFrame:ClearLines();
-    GL.TooltipFrame:SetBagItem(bag, slot);
+    local timeRemaining;
+    local TooltipData;
 
-    local timeRemaining = GL:tooltipItemTradeTimeRemaining();
-    GL.TooltipFrame:ClearLines();
+    -- Reading tooltip data directly is cheaper than filling in a tooltip frame
+    if (tooltipInfoIsUsable) then
+        -- Forever exposes C_TooltipInfo but GetBagItem errors there ("unable to find mixin or metatable (ColorMixin)")
+        local success, Result = pcall(C_TooltipInfo.GetBagItem, bag, slot);
+
+        if (success) then
+            TooltipData = Result;
+        else
+            tooltipInfoIsUsable = false;
+        end
+    end
+
+    if (tooltipInfoIsUsable) then
+        local Lines = {};
+
+        for _, Line in ipairs(TooltipData and TooltipData.lines or {}) do
+            table.insert(Lines, Line.leftText or "");
+        end
+
+        timeRemaining = GL:tradeTimeRemainingFromTooltipLines(Lines);
+    else
+        GL.TooltipFrame:ClearLines();
+        GL.TooltipFrame:SetBagItem(bag, slot);
+
+        timeRemaining = GL:tooltipItemTradeTimeRemaining();
+        GL.TooltipFrame:ClearLines();
+    end
 
     -- General purpose test mode is enabled
     if (GL.Interface.Settings.LootTradeTimers.testEnabled) then
@@ -771,7 +817,7 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
 
         -- Safety net: if ContinueOnItemLoad never fires (e.g. item exists
         -- in client DB but server data is unavailable), don't block forever
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(GL.isLegacy and 3 or .5, nil, function ()
             if (itemLoaded) then
                 return;
             end
@@ -780,7 +826,7 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
             lastError = "Timed out loading item with identifier " .. itemIdentifier;
 
             tryCallback();
-        end, GL.isLegacy and 3 or .5);
+        end);
     end
 
     ---@param itemLinkOrID string|number
@@ -1321,3 +1367,7 @@ function GL.LibStGearArrowCellUpdate (rowFrame, frame, data, cols, row, realrow,
         GameTooltip:Hide();
     end);
 end
+
+hooksecurefunc("HandleModifiedItemClick", function (itemLink)
+    GL:handleItemClick(itemLink, GetMouseButtonClicked());
+end);

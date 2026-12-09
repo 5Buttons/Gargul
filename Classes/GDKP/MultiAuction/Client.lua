@@ -196,10 +196,6 @@ end
 
 ---@return nil
 function Client:start(Message)
-    if (not GL.GDKPIsAllowed) then
-        return;
-    end
-
     -- Make sure that whoever sent us this message is actually allowed to start a multi-auction
     if (not Auctioneer:userIsAllowedToBroadcast(GL:tableGet(Message, "Sender.id", Message.Sender.name))) then
         return;
@@ -404,7 +400,7 @@ function Client:updateBids(Message)
                 return;
             end
 
-            local bidderIsMe = GL:iEquals(bidder, GL.User.fqn);
+            local bidderIsMe = GL:playerNamesMatch(bidder, GL.User.fqn);
 
             -- The auctioneer already did this on his end before sending it to us
             if (not Message.Sender.isSelf) then
@@ -426,7 +422,7 @@ function Client:updateBids(Message)
                 -- We were top bidder but not anymore
                 elseif (not Client.AuctionDetails.Auctions[auctionID].iWasOutBid
                     and not bidderIsMe
-                    and GL:iEquals(GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""), GL.User.fqn)
+                    and GL:playerNamesMatch(GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""), GL.User.fqn)
                 ) then
                     Client:outbidNotification();
 
@@ -553,3 +549,5 @@ function Client:outbidNotification()
         end
     end);
 end
+
+GL:registerForInit(Client);

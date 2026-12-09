@@ -68,9 +68,9 @@ local Events = {
         self.frame:SetFrameStrata("FULLSCREEN_DIALOG");
 
         -- Make sure the dialog can be closed using the escape key
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(.1, nil, function ()
             table.insert(UISpecialFrames, self.frame:GetName());
-        end, .1);
+        end);
 
         self:SetPoint(GL.Interface:getPosition("PopupDialog"));
         self:Show();
@@ -350,6 +350,7 @@ local function constructor()
             Widget.yesCallback();
         end
     end);
+    GL.Interface:set(GL.Interface.Dialogs.AwardDialog, "Yes", YesButton);
     PopupDialogInstance:AddChild(YesButton);
 
     VerticalSpacer = AceGUI:Create("SimpleGroup");
@@ -368,6 +369,7 @@ local function constructor()
             Widget.noCallback();
         end
     end);
+    GL.Interface:set(GL.Interface.Dialogs.AwardDialog, "No", NoButton);
     PopupDialogInstance:AddChild(NoButton);
 
     HorizontalSpacer = AceGUI:Create("SimpleGroup");
