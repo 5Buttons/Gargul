@@ -47,11 +47,16 @@ Tests/
 
 ### Offline tests
 
-Run from the addon folder with the bundled Lua 5.1, no game needed. Exits non-zero when a test fails.
+Run from the addon folder with Lua 5.1, no game needed. Exits non-zero when a test fails.
 
 ```bash
-Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua      # macOS
-Scripts\bin\lua5.1.exe Tests\Offline\GargulMasterLoot.lua  # Windows
+lua5.1 Tests/Offline/GargulMasterLoot.lua
+```
+
+No Lua 5.1 installed? Use Python instead (`pip install lupa`):
+
+```bash
+python3 -c "from lupa.lua51 import LuaRuntime; LuaRuntime().execute('arg = { [0] = \"Tests/Offline/GargulMasterLoot.lua\" }; dofile(arg[0])')"
 ```
 
 ### E2E tests (Launcher)

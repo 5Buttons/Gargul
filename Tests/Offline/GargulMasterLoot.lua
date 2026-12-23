@@ -1,6 +1,6 @@
 --[[
-    Offline tests for Gargul Master Loot, run outside the game with the bundled Lua 5.1:
-        Scripts/bin/lua5.1 Tests/Offline/GargulMasterLoot.lua
+    Offline tests for Gargul Master Loot, run outside the game with Lua 5.1 (see Tests/README.md):
+        lua5.1 Tests/Offline/GargulMasterLoot.lua
 
     Loads the real addon files with stubbed WoW APIs and a fake clock. Covers what the in-game
     E2E suite has to stub out: roll frame hiding, the loot method switch, guild checks, the opt-in dialog and timers.
@@ -105,10 +105,6 @@ local function deformat(text, format)
     return text:match("^" .. pattern .. "$");
 end
 
-_G.C_Timer = {
-    NewTimer = function (seconds, func) return schedule(seconds, func, false); end,
-    NewTicker = function (seconds, func) return schedule(seconds, func, true); end,
-};
 _G.GetTime = function () return now; end;
 _G.GetServerTime = function () return math.floor(now); end;
 _G.date = os.date;
@@ -155,7 +151,9 @@ _G.LOOT_ROLL_ALL_PASSED = "Everyone passed on: %s";
 _G.LOOT_ROLL_ROLLED_NEED = "Need Roll - %d for %s by %s";
 _G.LOOT_ROLL_WON = "%s won: %s";
 _G.C_AddOns, _G.C_Container, _G.C_CurrencyInfo, _G.C_Item, _G.C_PartyInfo, _G.C_UI = stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace(), stubNamespace();
-_G.LibStub = function (name) return name == "LibDeformat-3.0" and deformat or stubNamespace(); end;
+_G.LibStub = setmetatable({ GetLibrary = stubNamespace, }, {
+    __call = function (_, name) return name == "LibDeformat-3.0" and deformat or stubNamespace(); end,
+});
 _G.Gargul_L = setmetatable({}, { __index = function (_, key) return key; end, });
 rawset(_G.Gargul_L, "CHAT", setmetatable({}, { __index = function (_, key) return key; end, }));
 
@@ -195,6 +193,11 @@ local GL = {
             TradableItems = { 3, 1, 2, },
             UntradableItems = { 9, },
         },
+    },
+    Ace = {
+        ScheduleTimer = function (_, func, seconds) return schedule(seconds, func, false); end,
+        ScheduleRepeatingTimer = function (_, func, seconds) return schedule(seconds, func, true); end,
+        CancelTimer = function (_, Handle) Handle:Cancel(); end,
     },
     Version = {},
     CommMessage = {
@@ -385,6 +388,7 @@ loadFunction("Classes/Version.lua", "function Version:leftIsOlderThanRight", "lo
 loadFunction("Classes/Version.lua", "function Version:leftIsNewerThanOrEqualToRight", "local Version = GL.Version; ");
 loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
+loadFunction("Classes/User.lua", "function User:unitInGroup", "local User = GL.User; ");
 load("Utils/Shims.lua");
 GL.GetLootMethod = function () return lootMethod; end;
 GL.PackMule.itemClassIDsToIgnore = { GL.LE_ITEM_CLASS_RECIPE, GL.LE_ITEM_CLASS_QUESTITEM, };
@@ -2356,6 +2360,20 @@ test("A held roll frame that shows is hidden on the next frame, without waiting 
     Frame:Show();
     advance(.02);
     equals(Frame.shown, false, "hidden");
+end);
+
+--[[ GROUP MEMBERSHIP ]]
+
+test("Raid members outside our own subgroup are in our group", function ()
+    -- 3.3.5: UnitInParty only knows our own subgroup, UnitInRaid returns a 0-based index
+    local RaidIndex = { Leader = 0, Subgroup2 = 5, };
+    _G.UnitInRaid = function (name) return RaidIndex[name]; end;
+    _G.UnitInParty = function (name) return name == "PartyMember" and 1 or nil; end;
+
+    equals(GL.User:unitInGroup("Leader"), true, "first raid member");
+    equals(GL.User:unitInGroup("Subgroup2"), true, "other subgroup");
+    equals(GL.User:unitInGroup("PartyMember"), true, "party member");
+    equals(GL.User:unitInGroup("Stranger"), false, "stranger");
 end);
 
 --[[ VIOLATION POPUP ]]
