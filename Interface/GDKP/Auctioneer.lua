@@ -677,7 +677,7 @@ function AuctioneerUI:build()
         MultiAuctionWindow:SetPoint("RIGHT", Window, "RIGHT", -2, 0);
 
         GL:stopHighlight(MultiAuctionWindow);
-        LCG.PixelGlow_Start(MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
+        LCG.PixelGlow_Start(MultiAuctionWindow, { .59, .5, .82, 1, }, math.floor(Window:GetWidth() / 4), .02, 5, 2);
 
         local Texture = MultiAuctionWindow:CreateTexture(nil,"BACKGROUND");
         Texture:SetTexture(0, 0, 0, .6);
@@ -715,7 +715,7 @@ function AuctioneerUI:build()
             -- We use a timer to not call this too often
             GL:after(1, "GDKP.Auctioneer.MultiAuctionWindow.Glow", function ()
                 GL:stopHighlight(Window.MultiAuctionWindow);
-                LCG.PixelGlow_Start(Window.MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
+                LCG.PixelGlow_Start(Window.MultiAuctionWindow, { .59, .5, .82, 1, }, math.floor(Window:GetWidth() / 4), .02, 5, 2);
             end);
         end
     end);
