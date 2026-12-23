@@ -80,7 +80,7 @@ function Auctioneer:fillFromInventory(minimumQuality, minimumItemLevel, includeB
     minimumItemLevel = minimumItemLevel or -1;
 
     GL:forEachItemInBags(function (Location, bag, slot)
-        local itemQuality = tonumber(C_Item.GetItemQuality(Location));
+        local itemQuality = tonumber(GL.C_Item.GetItemQuality(Location));
         if (not itemQuality) then
             return;
         end
@@ -91,27 +91,27 @@ function Auctioneer:fillFromInventory(minimumQuality, minimumItemLevel, includeB
         end
 
         -- Check if the minimum item level is met
-        local itemLink = C_Item.GetItemLink(Location);
+        local itemLink = GL.C_Item.GetItemLink(Location);
         if (minimumItemLevel > -1
-            and C_Item.GetDetailedItemLevelInfo(itemLink) < minimumItemLevel
+            and GL.C_Item.GetDetailedItemLevelInfo(itemLink) < minimumItemLevel
         ) then
             return;
         end
 
         -- Check if we consider this a sellable item
-        local itemID = C_Item.GetItemID(Location);
+        local itemID = GL.C_Item.GetItemID(Location);
         if (GL:inTable(Constants.ItemsThatShouldntBeAnnounced, itemID)) then
             return;
         end
 
         -- Exclude projectiles (bullets and arrows)
         local classID = select(12, GL.GetItemInfo(itemID));
-        if (classID == Enum.ItemClass.Projectile) then
+        if (classID == GL.Enum.ItemClass.Projectile) then
             return;
         end
 
         -- Exclude enchantments (Eternal Belt Buckle, Frosthide Leg Armor, Greater Inscription of the Axe etc)
-        if (classID == Enum.ItemClass.Consumable
+        if (classID == GL.Enum.ItemClass.Consumable
             and itemQuality > 2
         ) then
             return;
@@ -120,8 +120,8 @@ function Auctioneer:fillFromInventory(minimumQuality, minimumItemLevel, includeB
         -- Check if we need to exclude reagents
         if (not includeMaterials) then
             -- We don't need trade goods / crafting reagents
-            if (classID == Enum.ItemClass.Tradegoods
-                or classID == Enum.ItemClass.Gem
+            if (classID == GL.Enum.ItemClass.Tradegoods
+                or classID == GL.Enum.ItemClass.Gem
             ) then
                 return;
             end
@@ -137,7 +137,7 @@ function Auctioneer:fillFromInventory(minimumQuality, minimumItemLevel, includeB
         end
 
         -- Check if we want to include previously awarded items
-        local itemGUID = C_Item.GetItemGUID(Location);
+        local itemGUID = GL.C_Item.GetItemGUID(Location);
         if (itemGUID and not includeAwarded and DB:get("RecentlyAwardedItems." .. itemGUID)) then
             return;
         end
@@ -199,7 +199,7 @@ function Auctioneer:start(ItemDetails, duration, antiSnipe)
         for _, Item in pairs(Items or {}) do
             tinsert(ItemsUpForAuction, {
                 auctionID = auctionID,
-                isBOE = GL:inTable({ Enum.ItemBind.OnEquip, Enum.ItemBind.Quest, }, Item.bindType),
+                isBOE = GL:inTable({ GL.Enum.ItemBind.OnEquip, GL.Enum.ItemBind.Quest, }, Item.bindType),
                 itemLevel = Item.level,
                 name = Item.name,
                 quality = Item.quality,
@@ -262,7 +262,7 @@ function Auctioneer:syncWithRunningSession()
                     end
 
                     -- If we're not the initiator then make sure the initiator is in our group and online
-                    local initiatedBySelf = GL:iEquals(GL.User.fqn, initiator);
+                    local initiatedBySelf = GL:playerNamesMatch(GL.User.fqn, initiator);
                     if (not initiatedBySelf and (
                         -- The organizer is not part of our group, this is probably deprecated data
                         not GL.User:unitInGroup(initiator)
@@ -307,7 +307,7 @@ function Auctioneer:syncWithRunningSession()
 
         -- Request an update from the initiator
         local playerToFetchDataFrom = GL:explode(mostCommonHash, ".")[2];
-        local initiatedBySelf = GL:iEquals(GL.User.fqn, playerToFetchDataFrom);
+        local initiatedBySelf = GL:playerNamesMatch(GL.User.fqn, playerToFetchDataFrom);
 
         -- We can't fetch the data from ourselves, try and find a suitable target!
         if (initiatedBySelf) then
@@ -341,8 +341,6 @@ function Auctioneer:syncWithRunningSession()
                 if (type(Response) ~= "table"
                     or type(Response.initiator) ~= "string"
                     or GL:empty(Response.initiator)
-                    or type(Response.bth) ~= "string"
-                    or GL:empty(Response.bth)
                     or type(Response.Auctions) ~= "table"
                     or GL:empty(Response.Auctions)
                 ) then
@@ -359,6 +357,7 @@ function Auctioneer:syncWithRunningSession()
                         content = {
                             antiSnipe = Response.antiSnipe,
                             bth = Response.bth,
+                            now = Response.now,
                             precision = Response.precision,
                             ItemDetails = Response.Auctions,
                         },
@@ -386,7 +385,7 @@ function Auctioneer:syncWithRunningSession()
                     local ExtendIDs = {};
 
                     -- Check if there are any auctions worth resuming
-                    local anHourAgo = GetServerTime() - 3600;
+                    local anHourAgo = GL.GetServerTime() - 3600;
                     for auctionID, Auction in pairs(Auctions) do
                         (function ()
                             -- This auction was deleted or otherwise made unavailable
@@ -440,7 +439,7 @@ function Auctioneer:syncWithRunningSession()
                         OnYes = function (duration)
                             duration = tonumber(duration) or 5;
 
-                            local endsAt = GetServerTime() + duration;
+                            local endsAt = GL.GetServerTime() + duration;
                             for _, auctionID in pairs(ExtendIDs) do
                                 Auctions[auctionID].endsAt = endsAt;
                             end
@@ -460,7 +459,7 @@ function Auctioneer:syncWithRunningSession()
     -- Check how many answers we're expecting on our next comm message
     GL:forEachGroupMember(function (Member)
         if (Member.online
-            and not GL:iEquals(Member.fqn, GL.User.fqn)
+            and not GL:playerNamesMatch(Member.fqn, GL.User.fqn)
         ) then
             numberOfActiveGroupMembers = numberOfActiveGroupMembers + 1;
         end
@@ -522,6 +521,7 @@ function Auctioneer:respondToDetailsRequest(Message)
         antiSnipe = AuctionDetails.antiSnipe,
         bth = AuctionDetails.bth,
         initiator = AuctionDetails.initiator,
+        now = Client:now(),
         precision = AuctionDetails.precision,
     });
 end
@@ -539,7 +539,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
         return false;
     end
 
-    local serverTime = GetServerTime();
+    local serverTime = GL.GetServerTime();
 
     -- We're still waiting for a MultiAuction to start
     if (self.waitingForAuctionStart
@@ -580,7 +580,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
     self.waitingForAuctionStart = serverTime;
 
     ProgressBar = LibStub("LibCandyBarGargul-3.0"):New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
+        "Interface\\AddOns\\Gargul\\Assets\\Textures\\timer-bar",
         max(UIParent:GetWidth() / 4, 250),
         30
     );
@@ -601,6 +601,7 @@ function Auctioneer:announceStart(ItemDetails, duration, antiSnipe, precision)
             antiSnipe = antiSnipe,
             bth = GL.User:bth(),
             precision = precision,
+            now = GL.GetServerTime(),
         },
         channel = "GROUP",
     }):send(function ()
@@ -667,6 +668,9 @@ function Auctioneer:broadcastChanges()
         return;
     end
 
+    -- Not a table, so clients don't read it as an auction change
+    Changes.now = GL.GetServerTime();
+
     GL.CommMessage.new({
         action = CommActions.announceChangesForGDKPMultiAuction,
         content = Changes,
@@ -693,7 +697,7 @@ function Auctioneer:scheduleUpdater()
 
         -- Check if there are newly closed auctions
         local activeAuctions = false;
-        local serverTime = GetServerTime();
+        local serverTime = GL.GetServerTime();
         for auctionID, Details in pairs(Client.AuctionDetails.Auctions or {}) do
             (function ()
                 if (Details.endsAt <= 0) then
@@ -758,6 +762,9 @@ function Auctioneer:syncNewItems()
     if (numberOfChanges < 1) then
         return;
     end
+
+    -- Not a table, so clients don't read it as an auction change
+    Changes.now = GL.GetServerTime();
 
     GL.CommMessage.new({
         action = CommActions.announceChangesForGDKPMultiAuction,
@@ -845,7 +852,7 @@ function Auctioneer:processAutoBids(auctionID)
                 self:setBid(auctionID, Details.player, Details.bid);
 
             -- We've reached the last (the highest) auto bidder. Bid minimum over previous auto bidder unless we're already top bid!
-            elseif (not GL:iEquals(
+            elseif (not GL:playerNamesMatch(
                 GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""),
                 Details.player
             )) then
@@ -876,7 +883,7 @@ function Auctioneer:processBid(Message)
     end
 
     -- Regardless of what happens make sure to extend the auction if needed
-    local serverTime = GetServerTime();
+    local serverTime = GL.GetServerTime();
     local secondsLeft = Client.AuctionDetails.Auctions[auctionID].endsAt - serverTime;
 
     -- This auction has "long" ended
@@ -914,7 +921,7 @@ function Auctioneer:processBid(Message)
         return;
     end
 
-    local auctioneerWasTopBidder = GL:iEquals(
+    local auctioneerWasTopBidder = GL:playerNamesMatch(
         GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""),
         userGUID
     );
@@ -941,9 +948,9 @@ function Auctioneer:processBid(Message)
     self:processAutoBids(auctionID);
 
     -- LastBidAt functions as an extra anti-snipe failsafe
-    self.LastBidAt[auctionID] = GetServerTime();
+    self.LastBidAt[auctionID] = GL.GetServerTime();
 
-    local auctioneerIsTopBidder = GL:iEquals(
+    local auctioneerIsTopBidder = GL:playerNamesMatch(
         GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""),
         userGUID
     );
@@ -988,7 +995,7 @@ function Auctioneer:auctionStartedByMe(auctionID)
         return false;
     end
 
-    return Client.AuctionDetails and GL:iEquals(Client.AuctionDetails.initiator, GL.User.fqn);
+    return Client.AuctionDetails and GL:playerNamesMatch(Client.AuctionDetails.initiator, GL.User.fqn);
 end
 
 --- Mark an auction as deleted
@@ -1041,7 +1048,7 @@ function Auctioneer:closeAuction(auctionID)
 
                 HighestBidPerPlayer[player] = {
                     bid = bid,
-                    createdAt = GetServerTime(),
+                    createdAt = GL.GetServerTime(),
                     bidder = player,
                     Bidder = {
                         name = Player.name,
@@ -1145,7 +1152,7 @@ function Auctioneer:finalCall(auctionID, seconds)
     end
 
     seconds = seconds or GL.Settings:get("GDKP.finalCallTime");
-    Client.AuctionDetails.Auctions[auctionID].endsAt = GetServerTime() + seconds;
+    Client.AuctionDetails.Auctions[auctionID].endsAt = GL.GetServerTime() + seconds;
     tinsert(self.IDsChangedSinceLastSync, auctionID);
 
     -- Restart the updater if it was cancelled (all auctions were stopped)
@@ -1266,3 +1273,5 @@ function Auctioneer:storeDetailsForFutureAuctions(Details)
         });
     end
 end
+
+GL:registerForInit(Auctioneer);

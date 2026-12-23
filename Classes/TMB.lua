@@ -32,6 +32,11 @@ local OFFSPEC_IDENTIFIER = "%(os%)";
 ---@param name string
 ---@return string
 function TMB:normalizePlayerName(name)
+    -- Forever has no realms, "cline-gloomhaunt" is a first and last name
+    if (GL.isForever) then
+        return GL:playerNameKey(strtrim(tostring(name)));
+    end
+
     name = strlower(tostring(name));
 
     local firstHypenPosition = strfind(name, "-", 1, true);
@@ -206,8 +211,8 @@ function TMB:byItemIDAndPlayer(itemID, player)
     for key, Entry in pairs(Entries) do
         local playerName = GL:formatPlayerName(Entry.character):lower():gsub(OFFSPEC_IDENTIFIER, "");
 
-        if (playerName ~= player
-            and playerName ~= playerWithoutRealm
+        if (not GL:playerNamesMatch(playerName, player)
+            and not GL:playerNamesMatch(playerName, playerWithoutRealm)
         ) then
             Entry = nil;
             Entries[key] = nil;
@@ -303,7 +308,7 @@ function TMB:groupByPlayerName(player)
         return false, false;
     end
 
-    player = player:lower();
+    player = GL:playerNameKey(player);
     local groupID = GL.DB:get("TMB.PlayerGroup." .. player);
 
     if (groupID) then
@@ -807,7 +812,7 @@ function TMB:import(data, triedToDecompress, source)
                 local type = Constants.tmbTypeWish;
 
                 if (stringParts[Keys.name] and stringParts[Keys.order]) then
-                    characterName = strlower(stringParts[Keys.name]);
+                    characterName = GL:playerNameKey(stringParts[Keys.name]);
                     order = tonumber(stringParts[Keys.order]) or order;
                 end
 
@@ -896,8 +901,8 @@ function TMB:import(data, triedToDecompress, source)
         importedFromCSV = GL:toboolean(WebsiteData.importedFromCSV),
         importedFromCPR = source == "cpr",
         importedFromRRobin = source == "rrobin" or GL:toboolean(WebsiteData.importedFromRRobin),
-        importedAt = GetServerTime(),
-        hash = GL:uuid() .. GetServerTime(),
+        importedAt = GL.GetServerTime(),
+        hash = GL:uuid() .. GL.GetServerTime(),
         lootPriorityHash = lootPriorityHash,
     };
 
@@ -1382,7 +1387,7 @@ function TMB:broadcast(sendEmptyPayload)
             action = CommActions.broadcastTMBData,
             content = self:encodeForComm({
                 Items = { ["01"] = { { character = "_reset", prio = 1, type = 1, }, }, },
-                MetaData = { importedAt = GetServerTime(), },
+                MetaData = { importedAt = GL.GetServerTime(), },
             }),
             channel = "GROUP",
         }):send();
@@ -1425,9 +1430,9 @@ function TMB:broadcastToWhitelist()
     local WhitelistedPlayersInGroup = {};
     local GroupMemberNames = GL.User:groupMemberNames();
     for _, name in pairs(Whitelist) do
-        name = strlower(name);
+        name = GL:playerNameKey(name);
 
-        if (not GL:iEquals(GL.User.name, name)
+        if (not GL:playerNamesMatch(GL.User.name, name)
             and GL:inTable(GroupMemberNames, name)
             and GL:unitIsConnected(name) -- Only send if player is online
         ) then
@@ -1444,9 +1449,9 @@ function TMB:broadcastToWhitelist()
 
     local broadcastsFinished = 0;
     local broadcast = function ()
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(10, nil, function ()
             self.broadcastInProgress = false;
-        end, 10);
+        end);
 
         Events:fire("GL.TMB_BROADCAST_STARTED");
 
@@ -1487,9 +1492,9 @@ function TMB:broadcastToGroup()
     self.broadcastInProgress = true;
 
     local broadcast = function ()
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(10, nil, function ()
             self.broadcastInProgress = false;
-        end, 10);
+        end);
 
         Events:fire("GL.TMB_BROADCAST_STARTED");
 
@@ -1585,12 +1590,12 @@ function TMB:requestData()
 
         -- Master looting is active, return the name of the master looter
         if (lootMethod == "master") then
-            return GetRaidRosterInfo(masterLooterIndex);
+            return GL.GetRaidRosterInfo(masterLooterIndex);
         end
 
         -- Fetch the group leader
-        for index = 1, GL.User.isInRaid and _G.MEMBERS_PER_RAID_GROUP or _G.MAX_RAID_MEMBERS do
-            local name, rank = GetRaidRosterInfo(index);
+        for index = 1, GL.User.isInRaid and _G.MAX_RAID_MEMBERS or _G.MEMBERS_PER_RAID_GROUP do
+            local name, rank = GL.GetRaidRosterInfo(index);
 
             -- Rank 2 means leader
             if (name and rank == 2) then
@@ -1657,9 +1662,9 @@ function TMB:replyToDataRequest(CommMessage)
             local WhitelistedPlayersInGroup = {};
             local GroupMemberNames = GL.User:groupMemberNames();
             for _, name in pairs(Whitelist) do
-                name = strlower(name);
+                name = GL:playerNameKey(name);
 
-                if (not GL:iEquals(GL.User.name, name)
+                if (not GL:playerNamesMatch(GL.User.name, name)
                     and GL:inTable(GroupMemberNames, name)
                 ) then
                     tinsert(WhitelistedPlayersInGroup, name);
@@ -1895,3 +1900,5 @@ function TMB:RRobinAnnounceDetailsOfItemInChat(itemID, Entries)
         "GROUP"
     );
 end
+
+GL:registerForInit(TMB);

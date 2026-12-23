@@ -132,6 +132,9 @@ function GL:xd(mixed)
     local header = ("\n|c00967FD2%s|r ================"):format(date("%H:%M:%S"));
 
     print(header);
+    if (not DevTools_Dump) then
+        LoadAddOn("Blizzard_DebugTools");
+    end
     DevTools_Dump(mixed);
 
     GL.XDOutputBuffer = GL.XDOutputBuffer or {};
@@ -144,9 +147,16 @@ function GL:xd(mixed)
 end
 
 --- Show xd output buffer in a frame (selectable, copyable). Use /gl xda after GL:xd() calls.
+--- Pass seconds to first record interval timers that have been running at least that long.
 ---
+---@param minSeconds? number|string
 ---@return nil
-function GL:xda()
+function GL:xda(minSeconds)
+    if (minSeconds ~= nil and minSeconds ~= "") then
+        GL:xdIntervals(minSeconds);
+        return;
+    end
+
     if (not GL.XDOutputBuffer or #GL.XDOutputBuffer == 0) then
         GL:notice("xd buffer is empty. Run GL:xd() first.");
         return;
@@ -199,7 +209,7 @@ function GL:popupMessage(text)
     Window.Text:SetText(text);
 
     -- Fit the window to its contents
-    local textWidth, textHeight = Window.Text:GetUnboundedStringWidth(), Window.Text:GetStringHeight();
+    local textWidth, textHeight = GL.unboundedStringWidth(Window.Text), Window.Text:GetStringHeight();
     Window:SetWidth(math.max(250, textWidth + 40));
     Window:SetHeight(textHeight + 100);
 
@@ -293,7 +303,7 @@ function GL:sendChatMessage(message, chatType, language, channel, stw, pretend)
             chatType = "PARTY";
         elseif (not GL.User.hasAssist) then
             if (not gaveNoAssistWarning) then
-                GL:warning("You need assist to use raid warnings!");
+                GL:warning(L["You need assist to use raid warnings!"]);
                 gaveNoAssistWarning = true;
             end
 
@@ -308,12 +318,16 @@ function GL:sendChatMessage(message, chatType, language, channel, stw, pretend)
         end
     end
 
+    if (chatType == "WHISPER") then
+        channel = GL:unitPlayerName(channel);
+    end
+
     if (not pretend and not GL.isMuted) then
         SendChatMessage(
             message,
             chatType,
             language,
-            channel
+            chatType == "WHISPER" and GL.nameForAPI(channel) or channel
         );
     end
 

@@ -101,7 +101,7 @@ function Bidder:draw(time, itemLink, itemIcon, bth)
     self.Window = Window;
 
     local Texture = Window:CreateTexture(nil,"BACKGROUND");
-    Texture:SetColorTexture(0, 0, 0, .6);
+    Texture:SetTexture(0, 0, 0, .6);
     Texture:SetAllPoints(Window)
     Window.texture = Texture;
 
@@ -304,6 +304,7 @@ end
 function Bidder:showBidDeniedNotification(Window)
     local BidDeniedNotification = GL.AceGUI:Create("InlineGroup");
     BidDeniedNotification:SetLayout("Fill");
+    BidDeniedNotification:SetAutoAdjustHeight(false);
     BidDeniedNotification:SetWidth(150);
     BidDeniedNotification:SetHeight(50);
     BidDeniedNotification.frame:SetParent(Window);
@@ -314,9 +315,9 @@ function Bidder:showBidDeniedNotification(Window)
     BidDeniedNotification:AddChild(Text);
     Text:SetJustifyH("CENTER");
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(2, nil, function ()
         BidDeniedNotification.frame:Hide();
-    end, 2);
+    end);
 end
 
 function Bidder:refresh()
@@ -335,7 +336,7 @@ function Bidder:refresh()
 
     -- We're the highest bidder, NICE!
     --if (strlower(TopBid.Bidder.name) == strlower(GL.User.name)) then
-    if (GL:iEquals(TopBid.bidder, GDKP:myGUID())) then
+    if (GL:playerNamesMatch(TopBid.bidder, GDKP:myGUID())) then
         local maxBidString = "";
 
         if (GDKPAuction.autoBiddingIsActive and GDKPAuction.maxBid) then
@@ -364,7 +365,7 @@ function Bidder:drawCountdownBar(time, itemLink, itemIcon, maxValue)
     end
 
     local TimerBar = LibStub("LibCandyBarGargul-3.0"):New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
+        "Interface\\AddOns\\Gargul\\Assets\\Textures\\timer-bar",
         300,
         24
     );

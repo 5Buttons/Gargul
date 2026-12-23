@@ -50,6 +50,21 @@ GL:tableSet(GL, "Interface.GDKP.MultiAuction.Client", {
 ---@type GDKPMultiAuctionClientInterface
 local ClientInterface = GL.Interface.GDKP.MultiAuction.Client;
 
+--- Return the row's countdown bar if it's still running and still ours (stopped bars get recycled)
+---
+---@param AuctionRow Frame
+---@return table|nil
+local function activeCountDownBar(AuctionRow)
+    local CountDownBar = AuctionRow.CountDownBar;
+    if (type(CountDownBar) == "table"
+        and CountDownBar.running
+        and CountDownBar:Get("owner") == AuctionRow
+        and not CountDownBar:Get("stopping")
+    ) then
+        return CountDownBar;
+    end
+end
+
 --[[ CONSTANTS ]]
 local ITEM_ROW_HEIGHT = 30;
 local WINDOW_WIDTH = 625;
@@ -267,7 +282,7 @@ function ClientInterface:build()
     --[[ FILTER ]]
     local Filters = Interface:multiSelect(Window, L["Hide items"], {
         {
-            text = "Unusable",
+            text = L["Unusable"],
             checked = function ()
                 return Settings:get("GDKP.MultiAuction." .. GL.User.id .. ".Filters.unusable", false);
             end,
@@ -279,42 +294,42 @@ function ClientInterface:build()
         "divider",
         {text = ARMOR, isTitle = true, notCheckable = true },
         {
-            text = "Cloth",
+            text = L["Cloth"],
             checked = function ()
-                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Cloth));
+                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Cloth));
             end,
             func = function (Entry)
-                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Cloth), Entry.checked);
+                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Cloth), Entry.checked);
                 filter();
             end,
         },
         {
-            text = "Leather",
+            text = L["Leather"],
             checked = function ()
-                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Leather));
+                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Leather));
             end,
             func = function (Entry)
-                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Leather), Entry.checked);
+                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Leather), Entry.checked);
                 filter();
             end,
         },
         {
-            text = "Mail",
+            text = L["Mail"],
             checked = function ()
-                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Mail));
+                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Mail));
             end,
             func = function (Entry)
-                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Mail), Entry.checked);
+                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Mail), Entry.checked);
                 filter();
             end,
         },
         {
-            text = "Plate",
+            text = L["Plate"],
             checked = function ()
-                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Plate));
+                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Plate));
             end,
             func = function (Entry)
-                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Plate), Entry.checked);
+                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Plate), Entry.checked);
                 filter();
             end,
         },
@@ -376,12 +391,12 @@ function ClientInterface:build()
             end,
         },
         {
-            text = "Shields",
+            text = L["Shields"],
             checked = function ()
-                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Shield));
+                return Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Shield));
             end,
             func = function (Entry)
-                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, Enum.ItemArmorSubclass.Shield), Entry.checked);
+                Settings:set(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, GL.Enum.ItemArmorSubclass.Shield), Entry.checked);
                 filter();
             end,
         },
@@ -402,7 +417,7 @@ function ClientInterface:build()
     Interface:addTooltip(ToggleFilters, L["Enable / Disable the hidden items filter"]);
 
     --[[ SCROLLFRAME BOILERPLATE ]]
-    ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate");
+    ScrollFrame = GL.createScrollFrame(Window);
     ScrollFrame:SetPoint("TOP", Search, "BOTTOM", 0, -10);
     ScrollFrame:SetPoint("BOTTOM", Window, "BOTTOM", 0, 40);
     ScrollFrame:SetPoint("LEFT", Window, "LEFT", 16);
@@ -423,6 +438,9 @@ function ClientInterface:build()
     --[[ BID DETAILS ]]
     local BidDetails = Interface:createFontString(Window, "");
     BidDetails:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -30, 20);
+    Interface:addTooltip(BidDetails, function ()
+        return BidDetails.tooltip;
+    end);
     self.BidDetails = BidDetails;
 
     --[[ MAIN ADMIN WINDOW (FOOTER) ]]
@@ -587,6 +605,9 @@ function ClientInterface:build()
         AdminWindowItemLink:SetPoint("CENTER", AuctionAdminWindow, "CENTER");
         AdminWindowItemLink:SetPoint("TOP", AuctionAdminWindow, "TOP", 0, -20);
         AdminWindowItemLink:SetColor("GRAY");
+        Interface:addTooltip(AdminWindowItemLink, function ()
+            return AdminWindowItemLink.link;
+        end);
         AuctionAdminWindow.AdminWindowItemLink = AdminWindowItemLink;
 
         local AdminButtonExplanation = Interface:createFontString(AuctionAdminWindow, L["Hover over any of the buttons below for more information"]);
@@ -724,7 +745,7 @@ function ClientInterface:build()
         local minimum = Details.minimum;
         local increment = Details.increment;
         local auctionID = Details.auctionID;
-        local time = Details.endsAt - GetServerTime();
+        local time = Details.endsAt - Client:now();
 
         GL:onItemLoadDo(link, function (Item)
             if (not Item) then
@@ -763,7 +784,7 @@ function ClientInterface:build()
             ---@type Texture
             local FavoriteImage = Favorite:CreateTexture(nil, "BACKGROUND")
             FavoriteImage:SetAllPoints(Favorite);
-            FavoriteImage:SetTexture("Interface/common/friendship-heart");
+            FavoriteImage:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Icons\\friendship-heart");
             FavoriteImage:SetVertexColor(.9, .9, .9, .25);
 
             AuctionRow.toggleFavorite = function (favorite, bubble)
@@ -849,9 +870,9 @@ function ClientInterface:build()
                 --[[ ACTION BUTTON ]]
                 ---@type Button
                 AdminButton = CreateFrame("Button", nil, AuctionRow);
-                AdminButton:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-up");
+                AdminButton:SetNormalTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-cogwheel-up");
                 AdminButton:SetHighlightTexture("Interface/BUTTONS/UI-Panel-MinimizeButton-Highlight", "ADD");
-                AdminButton:SetPushedTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-down");
+                AdminButton:SetPushedTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-cogwheel-down");
                 AdminButton:SetSize(27, 27);
                 AdminButton:SetPoint("CENTER", AuctionRow, "CENTER");
                 AdminButton:SetPoint("RIGHT", AuctionRow, "RIGHT");
@@ -1039,7 +1060,7 @@ function ClientInterface:build()
                 BidInput:ClearFocus();
 
                 -- Player is already top bidder
-                if (GL:iEquals(GL:tableGet(Client.AuctionDetails.Auctions[auctionID] or {}, "CurrentBid.player"), GL.User.fqn)) then
+                if (GL:playerNamesMatch(GL:tableGet(Client.AuctionDetails.Auctions[auctionID] or {}, "CurrentBid.player"), GL.User.fqn)) then
                     GL:notice((L["You're already the top bidder on %s"]):format(Client.AuctionDetails.Auctions[auctionID].link));
 
                     return;
@@ -1083,18 +1104,18 @@ function ClientInterface:build()
 
             lockRow = function ()
                 lastBid = GetTime();
-                BidButton:SetEnabled(false);
-                BidMinimumButton:SetEnabled(false);
-                AutoBidButton:SetEnabled(false);
+                GL.setEnabled(BidButton, false);
+                GL.setEnabled(BidMinimumButton, false);
+                GL.setEnabled(AutoBidButton, false);
                 BidInput:Clear();
                 BidInput:ClearFocus();
             end;
 
             unlockRow = function ()
                 lastBid = GetTime(),
-                BidButton:SetEnabled(true);
-                BidMinimumButton:SetEnabled(true);
-                AutoBidButton:SetEnabled(true);
+                GL.setEnabled(BidButton, true);
+                GL.setEnabled(BidMinimumButton, true);
+                GL.setEnabled(AutoBidButton, true);
             end;
 
             --[[ AUCTION STATUS HOLDER ]]
@@ -1155,7 +1176,7 @@ function ClientInterface:build()
                         statusText = (L["|c00%sCLOSED\nNo bids"]):format(Interface.Colors.GRAY);
                     end
                 elseif (hasBid) then
-                    local bidByMe = GL:iEquals(AuctionDetails.CurrentBid.player, GL.User.fqn);
+                    local bidByMe = GL:playerNamesMatch(AuctionDetails.CurrentBid.player, GL.User.fqn);
 
                     if (bidByMe) then
                         statusText = (L["Bid |c00%s%s\nBy |c0092FF00YOU!"]):format(
@@ -1186,7 +1207,7 @@ function ClientInterface:build()
 
             AuctionRow.addCountDownBar = function (time)
                 local CountDownBar = LibStub("LibCandyBarGargul-3.0"):New(
-                    "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
+                    "Interface\\AddOns\\Gargul\\Assets\\Textures\\timer-bar",
                     AuctionRow:GetWidth(),
                     ITEM_ROW_HEIGHT
                 );
@@ -1198,6 +1219,7 @@ function ClientInterface:build()
                 CountDownBar:SetDuration(time);
                 CountDownBar:SetColor(.8, .8, .8, .3); -- Reset color to gray
                 CountDownBar:Set("type", "GDKP_MULTI_AUCTION_COUNTDOWN");
+                CountDownBar:Set("owner", AuctionRow);
                 --CountDownBar:Set("originalDuration", time);
                 CountDownBar:Start();
                 CountDownBar:SetFrameStrata(AuctionRow:GetFrameStrata());
@@ -1207,27 +1229,23 @@ function ClientInterface:build()
             end
 
             AuctionRow.stopCountdown = function ()
-                local CountDownBar = AuctionRow.CountDownBar;
-                if (type(CountDownBar) == "table"
-                    and CountDownBar.Get
-                    and CountDownBar:Get("type") == "GDKP_MULTI_AUCTION_COUNTDOWN"
-                    and not CountDownBar:Get("stopping")
-                ) then
+                local CountDownBar = activeCountDownBar(AuctionRow);
+                if (CountDownBar) then
                     CountDownBar:SetParent(UIParent);
                     CountDownBar:Set("stopping", true);
-
-                    if (CountDownBar.running) then
-                        CountDownBar:Stop();
-                    end
-
-                    CountDownBar = nil;
+                    CountDownBar:Stop();
                 end
             end
 
             AuctionRow.addCountDownBar(time);
+            AuctionRow:Hide();
 
             self.AuctionRows[auctionID] = AuctionRow;
             AuctionRow.updateStatus();
+
+            GL:after(.1, "GDKP_MULTI_AUCTION_CLIENT_ROW_ADDED", function ()
+                self:filterAndSort();
+            end);
         end);
     end;
 
@@ -1250,6 +1268,7 @@ function ClientInterface:resetAdminWindow()
     AuctionAdminWindow._auctionID = nil;
     AuctionAdminWindow.Explanation:Show();
     AuctionAdminWindow.AdminWindowItemLink:Hide();
+    AuctionAdminWindow.AdminWindowItemLink.link = nil;
     AuctionAdminWindow.AdminButtonExplanation:Hide();
     AuctionAdminWindow.ButtonContainer:Hide();
     AuctionAdminWindow.AdminAuctionClosedExplanation:Hide();
@@ -1308,7 +1327,7 @@ function ClientInterface:updateBidDetails()
         local hasBid = AuctionDetails.CurrentBid and AuctionDetails.CurrentBid.amount;
 
         (function ()
-            local byMe = hasBid and GL:iEquals(AuctionDetails.CurrentBid.player, GL.User.fqn) or false;
+            local byMe = hasBid and GL:playerNamesMatch(AuctionDetails.CurrentBid.player, GL.User.fqn) or false;
 
             -- The auction was deleted by the LM
             if (endsAt == -1) then
@@ -1341,14 +1360,14 @@ function ClientInterface:updateBidDetails()
 
     self.BidDetails:SetText((L["Items: %s  -  Total sold: %sg  -  Pledged by me: %sg"]):format(GL:count(Client.AuctionDetails.Auctions), totalSold, boughtByMe + bidByMe));
     self.BidDetails:SetColor("GRAY");
-    Interface:addTooltip(self.BidDetails, (L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"]):format(
+    self.BidDetails.tooltip = (L["Items with bids: %s/%s\nTotal sold: %s\nBought by me: %s\nTotal bid (does not include sold): %s\nBid by me (does not include sold): %s\n"]):format(
         items - noBids,
         items,
         GL:goldToMoneyTexture(totalSold),
         GL:goldToMoneyTexture(boughtByMe),
         GL:goldToMoneyTexture(totalBid),
         GL:goldToMoneyTexture(bidByMe)
-    ));
+    );
 end
 
 --- Show the admin window which is used to manage individual auctions as the auctioneer
@@ -1377,7 +1396,7 @@ function ClientInterface:showAuctionAdminWindow(AuctionRow)
     AuctionAdminWindow.Explanation:Hide();
 
     AuctionAdminWindow.AdminWindowItemLink:SetText(Details.link);
-    Interface:addTooltip(AuctionAdminWindow.AdminWindowItemLink, Details.link);
+    AuctionAdminWindow.AdminWindowItemLink.link = Details.link;
     AuctionAdminWindow.AdminWindowItemLink:Show();
 
     local CurrentDetails = Client.AuctionDetails.Auctions[Details.auctionID or -1];
@@ -1442,11 +1461,7 @@ function ClientInterface:filterAndSort()
 
     ---@param ItemRow Frame
     for auctionID, ItemRow in pairs(self.AuctionRows or {}) do
-        ItemRow:SetAlpha(0);
-        ItemRow:SetHeight(1);
-        ItemRow.Icon:SetSize(1, 1);
-        ItemRow:ClearAllPoints();
-        ItemRow:SetPoint("BOTTOMRIGHT", AuctionHolder, "BOTTOMRIGHT");
+        ItemRow:Hide();
 
         (function ()
             -- Make sure we have all the required data and the auction is still active
@@ -1488,9 +1503,9 @@ function ClientInterface:filterAndSort()
                 end
 
                 -- Hide unwanted armor types
-                if (ItemRow._Details.classID == Enum.ItemClass.Armor
+                if (ItemRow._Details.classID == GL.Enum.ItemClass.Armor
                     and ItemRow._Details.inventoryType ~= "INVTYPE_CLOAK"
-                    and Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(Enum.ItemClass.Armor, ItemRow._Details.subclassID)) == true
+                    and Settings:get(("GDKP.MultiAuction." .. GL.User.id .. ".Filters.%s-%s"):format(GL.Enum.ItemClass.Armor, ItemRow._Details.subclassID)) == true
                 ) then
                     return;
                 end
@@ -1551,6 +1566,7 @@ function ClientInterface:filterAndSort()
     ---@param ItemRow Frame
     for _, ItemRow in pairs(RowsToShow or {}) do
         ItemRow:ClearAllPoints();
+        ItemRow:Show();
         ItemRow:SetAlpha(1);
         ItemRow:SetHeight(ITEM_ROW_HEIGHT);
         ItemRow.Icon:SetSize(ITEM_ROW_HEIGHT, ITEM_ROW_HEIGHT);
@@ -1565,18 +1581,8 @@ end
 function ClientInterface:clear()
     ---@param ItemRow Frame
     for key, ItemRow in pairs(self.AuctionRows or {}) do
-        local CountDownBar = ItemRow.CountDownBar;
-        if (type(CountDownBar) == "table"
-            and CountDownBar.Get
-            and CountDownBar:Get("type") == "GDKP_MULTI_AUCTION_COUNTDOWN"
-            and not CountDownBar:Get("stopping")
-        ) then
-            CountDownBar:SetParent(UIParent);
-            CountDownBar:Set("stopping", true);
-
-            if (CountDownBar.running) then
-                CountDownBar:Stop();
-            end
+        if (ItemRow.stopCountdown) then
+            ItemRow.stopCountdown();
         end
 
         Interface:release(ItemRow);
@@ -1597,7 +1603,7 @@ function ClientInterface:refresh(forceFilterAndSort)
 
     forceFilterAndSort = forceFilterAndSort == true;
     local rowsChanged = false;
-    local serverTime = GetServerTime();
+    local serverTime = Client:now();
     for auctionID, Details in pairs(Client.AuctionDetails.Auctions or {}) do
         local AuctionRow = self.AuctionRows[auctionID];
 
@@ -1632,16 +1638,10 @@ function ClientInterface:refresh(forceFilterAndSort)
                     return;
                 end
 
-                local CountDownBar = AuctionRow.CountDownBar;
+                local CountDownBar = activeCountDownBar(AuctionRow);
 
                 -- Make absolutely sure the bar is not stopped or stopping before we increase its duration
-                if (type(CountDownBar) == "table"
-                    and CountDownBar.Get
-                    and CountDownBar:Get("type") == "GDKP_MULTI_AUCTION_COUNTDOWN"
-                    and not CountDownBar:Get("stopping")
-                    and CountDownBar.running
-                    and CountDownBar.remaining > 0
-                ) then
+                if (CountDownBar and CountDownBar.remaining > 0) then
                     local duration = Details.endsAt - serverTime;
                     CountDownBar:SetDuration(duration);
                     CountDownBar:Start();
@@ -1654,7 +1654,7 @@ function ClientInterface:refresh(forceFilterAndSort)
 
                     self.AuctionRows[auctionID].addingBar = true;
                     GL:after(.5, "GDKP_MULTI_AUCTION_CLIENT_ADD_BAR_FOR_" .. auctionID, function ()
-                        AuctionRow.addCountDownBar(Client.AuctionDetails.Auctions[auctionID].endsAt - GetServerTime());
+                        AuctionRow.addCountDownBar(Client.AuctionDetails.Auctions[auctionID].endsAt - Client:now());
                         self:setAuctionBarColor(AuctionRow, Details);
 
                         GL:after(.2, "GDKP_MULTI_AUCTION_CLIENT_STOP_ADDING_BAR_FOR_" .. auctionID, function ()
@@ -1688,19 +1688,27 @@ end
 ---
 ---@return nil
 function ClientInterface:setAuctionBarColor(AuctionRow, Details)
-    if (AuctionRow.CountDownBar and AuctionRow.CountDownBar.SetColor) then
-        if (GL:iEquals(GL:tableGet(Details, "CurrentBid.player"), GL.User.fqn)) then
-            AuctionRow.CountDownBar:SetColor(0, 1, 0, .5); -- Set to green
-        elseif (Details.iWasOutBid) then
-            AuctionRow.AutoBidButton.currentAmount = false;
-            AuctionRow.CountDownBar:SetColor(1, 0, 0, .5); -- Set to red
-        else
-            AuctionRow.AutoBidButton.currentAmount = false;
-            AuctionRow.CountDownBar:SetColor(.8, .8, .8, .3); -- Set to gray
-        end
-
-        AuctionRow.AutoBidButton.updateText();
+    if (not AuctionRow.CountDownBar) then
+        return;
     end
+
+    local r, g, b, a = .8, .8, .8, .3; -- Gray
+    if (GL:playerNamesMatch(GL:tableGet(Details, "CurrentBid.player"), GL.User.fqn)) then
+        r, g, b, a = 0, 1, 0, .5; -- Green
+    else
+        AuctionRow.AutoBidButton.currentAmount = false;
+
+        if (Details.iWasOutBid) then
+            r, g, b, a = 1, 0, 0, .5; -- Red
+        end
+    end
+
+    local CountDownBar = activeCountDownBar(AuctionRow);
+    if (CountDownBar) then
+        CountDownBar:SetColor(r, g, b, a);
+    end
+
+    AuctionRow.AutoBidButton.updateText();
 end
 
 ---@return Frame

@@ -34,9 +34,16 @@ function Player.fromID(GUID)
 
     self.id = GUID;
     self.localizedClass, self.class, self.localizedRace, self.race, self.gender, self.name, self.realm = GetPlayerInfoByGUID(self.id);
-    self.realm = not GL:empty(self.realm) and self.realm or GL.User.realm;
-    self.fqn = GL:addRealm(self.name, self.realm);
-    self.race = strlower(self.race);
+
+    if (GL.isForever) then
+        self.name = self.name and GL:playerNameFromGUID(self.id);
+        self.realm = nil;
+        self.fqn = self.name;
+    else
+        self.realm = not GL:empty(self.realm) and self.realm or GL.User.realm;
+        self.fqn = GL:addRealm(self.name, self.realm);
+    end
+    self.race = self.race and strlower(self.race);
 
     -- The GUID turns out to be invalid, destroy the player object
     if (not self.name or not type(self.name) == "string") then
@@ -55,7 +62,7 @@ function Player.fromID(GUID)
         self.Guild.index = GL.User.Guild.index;
     elseif (GL.User.isInGroup) then
         for _, Member in pairs(GL.User:groupMembers()) do
-            if (Member.name == self.name) then
+            if (GL:playerNamesMatch(Member.name, self.name)) then
                 local groupType = "raid";
                 local groupIndex = Member.index;
 
@@ -89,7 +96,15 @@ function Player:fromName(name)
         return false;
     end
 
-    return Player.fromID(playerID);
+    local Instance = Player.fromID(playerID);
+
+    -- In case GetPlayerInfoByGUID doesn't return the last name on Forever
+    if (Instance and GL.isForever and strfind(name, " ", 1, true)) then
+        Instance.name = name;
+        Instance.fqn = name;
+    end
+
+    return Instance;
 end
 
 --- Instantiate a new player object for the addon actor (current player)
@@ -115,10 +130,8 @@ function Player:hasAssist(playerNameOrID)
     end
 
     local playerName = playerNameOrID;
-    local realm, _;
-    if (GL:strStartsWith(playerNameOrID, "Player-")) then
-        _, _, _, _, _, playerName, realm = GetPlayerInfoByGUID(playerNameOrID);
-        playerName = GL:formatPlayerName(playerName, { realm = realm, });
+    if (GL.isPlayerGUID(playerNameOrID)) then
+        playerName = GL:playerNameFromGUID(playerNameOrID);
     else
         playerName = GL:formatPlayerName(playerNameOrID);
     end
@@ -135,10 +148,10 @@ function Player:hasAssist(playerNameOrID)
     -- Check if the player has lead or assist
     local maximumNumberOfGroupMembers = GL.User.isInRaid and _G.MAX_RAID_MEMBERS or _G.MEMBERS_PER_RAID_GROUP;
     for index = 1, maximumNumberOfGroupMembers do
-        local name, rank = GetRaidRosterInfo(index);
+        local name, rank = GL.GetRaidRosterInfo(index);
 
         -- Rank 1 = assist, 2 = lead
-        if (name == playerName) then
+        if (GL:playerNamesMatch(GL:groupMemberIdentity(name), playerName)) then
             return rank > 0;
         end
     end
@@ -156,10 +169,8 @@ function Player:hasLead(playerNameOrID)
     end
 
     local playerName = playerNameOrID;
-    local realm, _;
-    if (GL:strStartsWith(playerNameOrID, "Player-")) then
-        _, _, _, _, _, playerName, realm = GetPlayerInfoByGUID(playerNameOrID);
-        playerName = GL:formatPlayerName(playerName, { realm = realm, });
+    if (GL.isPlayerGUID(playerNameOrID)) then
+        playerName = GL:playerNameFromGUID(playerNameOrID);
     end
 
     if (not playerName) then
@@ -174,10 +185,10 @@ function Player:hasLead(playerNameOrID)
     -- Check if the player has lead or assist
     local maximumNumberOfGroupMembers = GL.User.isInRaid and _G.MAX_RAID_MEMBERS or _G.MEMBERS_PER_RAID_GROUP;
     for index = 1, maximumNumberOfGroupMembers do
-        local name, rank = GetRaidRosterInfo(index);
+        local name, rank = GL.GetRaidRosterInfo(index);
 
         -- Rank 1 = assist, 2 = lead
-        if (GL:iEquals(GL:formatPlayerName(name), playerName)) then
+        if (GL:playerNamesMatch(GL:groupMemberIdentity(GL:formatPlayerName(name)), playerName)) then
             return rank == 2;
         end
     end
@@ -195,10 +206,8 @@ function Player:isMasterLooter(playerNameOrID)
     end
 
     local playerName = playerNameOrID;
-    local realm, _;
-    if (GL:strStartsWith(playerNameOrID, "Player-")) then
-        _, _, _, _, _, playerName, realm = GetPlayerInfoByGUID(playerNameOrID);
-        playerName = GL:formatPlayerName(playerName, { realm = realm, });
+    if (GL.isPlayerGUID(playerNameOrID)) then
+        playerName = GL:playerNameFromGUID(playerNameOrID);
     else
         playerName = GL:formatPlayerName(playerNameOrID);
     end
@@ -216,7 +225,15 @@ function Player:isMasterLooter(playerNameOrID)
 
     -- Master looting is active and this player is the master looter
     if (lootMethod == "master") then
-        return GL:iEquals(GetRaidRosterInfo(masterLooterIndex), GL:formatPlayerName(playerName));
+        local masterLooterName = GL.GetRaidRosterInfo(masterLooterIndex);
+
+        return GL:playerNamesMatch(GL:groupMemberIdentity(masterLooterName), playerName);
+    end
+
+    -- Gargul Master Loot (master loot via group loot) is active
+    local effectiveMasterLooter = GL.User:effectiveMasterLooter();
+    if (effectiveMasterLooter) then
+        return GL:playerNamesMatch(effectiveMasterLooter, playerName);
     end
 
     return false;
@@ -240,7 +257,7 @@ function Player:classByName(playerName, default)
     end
 
     -- Attempt to fetch the player class
-    local classFile = UnitClassBase(playerName);
+    local classFile = GL.UnitClassBase(playerName);
 
     -- Player names can be stored for the entire session since
     -- it's impossible for them to change during runtime

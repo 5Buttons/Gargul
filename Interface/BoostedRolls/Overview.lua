@@ -56,8 +56,8 @@ function Overview:draw()
 
     Window:SetPoint(GL.Interface:getPosition("BoostedRollsOverview"));
 
-    local importedAt = GL:tableGet(DB.BoostedRolls, "MetaData.importedAt", GetServerTime());
-    local updatedAt = GL:tableGet(DB.BoostedRolls, "MetaData.updatedAt", GetServerTime());
+    local importedAt = GL:tableGet(DB.BoostedRolls, "MetaData.importedAt", GL.GetServerTime());
+    local updatedAt = GL:tableGet(DB.BoostedRolls, "MetaData.updatedAt", GL.GetServerTime());
     if (GL:higherThanZero(importedAt)) then
         Window:SetStatusText((L["Imported on |c00A79EFF%s at |c00A79EFF%s, Updated on |c00A79EFF%s at |c00A79EFF%s"]):format(
             date(L["%Y-%m-%d"], importedAt),
@@ -351,7 +351,7 @@ function Overview:updateShareButton()
         return;
     end
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(1.5, nil, function ()
         -- The user doesn't have sufficient permissions to broadcast the data
         -- Or a broadcast is already in process
         if (GL.BoostedRolls.broadcastInProgress
@@ -362,7 +362,7 @@ function Overview:updateShareButton()
         end
 
         ShareButton:Enable();
-    end, 1.5);
+    end);
 end
 
 function Overview:drawBoostedRollDataTable(Parent)

@@ -112,7 +112,7 @@ function GroupVersionCheck:build()
     end
 
     --[[ SCROLLFRAME BOILERPLATE ]]
-    ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
+    ScrollFrame = GL.createScrollFrame(Window)
     ScrollFrame:SetPoint("TOP", PlayerLabel, "BOTTOM", 0, -10);
     ScrollFrame:SetPoint("BOTTOM", Window, "BOTTOM", 0, 80);
     ScrollFrame:SetPoint("LEFT", Window, "LEFT", 16);
@@ -332,10 +332,11 @@ function GroupVersionCheck:refresh()
 
     -- Check if there are any players in our raid that we have on our ignore list
     if (GL.User.isInGroup) then
-        local numberOfIgnoredPlayers = C_FriendList.GetNumIgnores();
+        local FriendList = GL.isLegacy and _G or C_FriendList;
+        local numberOfIgnoredPlayers = FriendList.GetNumIgnores();
         if (numberOfIgnoredPlayers > 0) then
             for i = 1, numberOfIgnoredPlayers do
-                local player = C_FriendList.GetIgnoreName(i);
+                local player = FriendList.GetIgnoreName(i);
 
                 if (player and GL.User:unitInGroup(player)) then
                     tinsert(self.Results.Ignored, GL:formatPlayerName(player, { includeRealm = "always", decorator = strlower, }));
@@ -404,7 +405,7 @@ function GroupVersionCheck:refresh()
             return;
         end
 
-        if (Member.name == GL.User.name) then
+        if (GL:playerNamesMatch(Member.name, GL.User.name)) then
             Status:SetText(L["v"] .. GL.version);
 
             if (Version.isOutOfDate) then

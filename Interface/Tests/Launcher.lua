@@ -27,11 +27,40 @@ local REFRESH_TIMER_ID = "GargulTestsLauncher.Refresh";
 local NEXT_SCENARIO_TIMER_ID = "GargulTestsLauncher.NextScenario";
 
 --- List of E2E scenarios: key in GL.Tests.E2E, display label. Scenario ref resolved at open.
+--- Entries with an available function are only listed when it returns true.
 local E2E_SCENARIOS = {
-    { key = "PackMule", label = "PackMule E2E", checked = false, },
+    { key = "PackMule", label = "PackMule Handout & Errors E2E", },
+    { key = "PackMuleRules", label = "PackMule Rules E2E", },
+    { key = "PackMuleForever", label = "PackMule Forever Names E2E", available = function ()
+        return GL.isForever;
+    end, },
+    { key = "PackMuleAward", label = "PackMule Award E2E", },
+    { key = "PackMuleGroupLoot", label = "PackMule Group Loot E2E", },
+    { key = "GargulMasterLoot", label = "Gargul Master Loot E2E", },
+    { key = "RollOffAward", label = "RollOff Stop & Award E2E", },
+    { key = "RollOffLootCouncil", label = "RollOff Loot Council E2E", },
+    { key = "RollOffTimer", label = "RollOff Timer & Re-roll E2E", },
+    { key = "RollOffReminder", label = "RollOff Reminder & Clear E2E", },
+    { key = "RollOffReopen", label = "RollOff Reopen Button E2E", },
+    { key = "RollOffDisenchant", label = "RollOff Disenchant E2E", },
     { key = "GDKPMultiAuction", label = "GDKP Multi-Auction E2E", },
     { key = "GDKPAuction", label = "GDKP Auction E2E", },
 };
+
+local CHECKBOX_ROW_HEIGHT = 28;
+local WINDOW_CHROME_HEIGHT = 120;
+
+---@return table
+local function availableScenarios()
+    local Scenarios = {};
+    for _, entry in ipairs(E2E_SCENARIOS) do
+        if (type(entry.available) ~= "function" or entry.available()) then
+            tinsert(Scenarios, entry);
+        end
+    end
+
+    return Scenarios;
+end
 
 ---@return boolean
 function Launcher:isAnyRunning()
@@ -56,8 +85,8 @@ function Launcher:refreshButtons()
         return;
     end
     local anyRunning = self:isAnyRunning();
-    self.StopButton:SetEnabled(anyRunning);
-    self.StartButton:SetEnabled(not self:isQueueInProgress());
+    GL.setEnabled(self.StopButton, anyRunning);
+    GL.setEnabled(self.StartButton, not self:isQueueInProgress());
 end
 
 ---@return nil
@@ -224,10 +253,11 @@ function Launcher:open()
         return;
     end
 
+    local Scenarios = availableScenarios();
     local Window = Interface:createWindow({
         name = "GargulTestsLauncher",
         width = 280,
-        height = 200,
+        height = WINDOW_CHROME_HEIGHT + #Scenarios * CHECKBOX_ROW_HEIGHT,
         hideMinimizeButton = true,
         hideResizeButton = true,
         hideWatermark = true,
@@ -245,7 +275,7 @@ function Launcher:open()
     local leftMargin = 20;
     local topOffset = 50;
 
-    for i, entry in ipairs(E2E_SCENARIOS) do
+    for i, entry in ipairs(Scenarios) do
         ---@type CheckButton
         local Checkbox = Interface:createCheckbox({
             Parent = Window,
@@ -259,7 +289,7 @@ function Launcher:open()
         if (i == 1) then
             Checkbox:SetPoint("TOPLEFT", Window, "TOPLEFT", leftMargin, -topOffset);
         else
-            local prev = self.checkboxes[E2E_SCENARIOS[i - 1].key];
+            local prev = self.checkboxes[Scenarios[i - 1].key];
             Checkbox:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -8);
         end
         self.checkboxes[entry.key] = Checkbox;

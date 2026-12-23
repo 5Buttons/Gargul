@@ -13,15 +13,18 @@ GL.User = {
     playerClassByName = {},
 
     id = UnitGUID("player"),
-    name = UnitName("player"),
+    name = GL:playerNameFromUnit("player"),
     level = 1,
     zone = "",
     Guild = {},
     isOfficer = false,
     isMasterLooter = false,
-    isInRaid = IsInRaid(),
-    isInParty = IsInGroup() and not IsInRaid(),
-    isInGroup = IsInGroup(),
+
+    -- True while this user is the master looter of an active Gargul Master Loot session
+    isPseudoMasterLooter = false,
+    isInRaid = GL.IsInRaid(),
+    isInParty = GL.IsInGroup() and not GL.IsInRaid(),
+    isInGroup = GL.IsInGroup(),
 
     -- Group specific
     raidIndex = nil,
@@ -44,6 +47,11 @@ function User:_init()
     end
 
     self._initialized = true;
+
+    self.id = self.id or UnitGUID("player");
+    GL.Events:register("UserPlayerLoginListener", "PLAYER_LOGIN", function ()
+        self.id = UnitGUID("player") or self.id;
+    end);
 
     -- Note: GetNormalizedRealmName is not available during boot (only have player login event)
     self.realm = GetRealmName():gsub("-", "");
@@ -77,7 +85,7 @@ end
 --- composition or loot method changes
 ---@return nil
 function User:groupSetupChanged()
-    self.groupSetupChangedAt = GetServerTime();
+    self.groupSetupChangedAt = GL.GetServerTime();
 
     -- The timer throttle is necessary to prevent performance
     -- issues when an entire raid comes online after a break for example
@@ -85,11 +93,11 @@ function User:groupSetupChanged()
         return;
     end
 
-    User.groupSetupChangedTimer = GL.Ace:ScheduleTimer(function ()
+    User.groupSetupChangedTimer = GL:after(1, nil, function ()
         User:refresh();
         User.groupSetupChangedTimer = false;
         GL.Events:fire("GL.GROUP_ROSTER_UPDATE_THROTTLED");
-    end, 1);
+    end);
 end
 
 --- Refresh the user's details
@@ -104,21 +112,23 @@ function User:refresh()
     -- Make sure the window doesn't popup after /reload
     userWasMasterLooter = userWasMasterLooter ~= false;
 
+    self.id = self.id or UnitGUID("player");
+
     self.level = UnitLevel("player");
     self.zone = GetRealZoneText();
 
     self.Guild = {};
     self.Guild.name, self.Guild.rank, self.Guild.index = GetGuildInfo("player");
-    self.isOfficer = C_GuildInfo.CanEditOfficerNote();
-    self.isInGroup = IsInGroup();
-    self.isInRaid = self.isInGroup and IsInRaid();
+    self.isOfficer = GL.CanEditOfficerNote();
+    self.isInGroup = GL.IsInGroup();
+    self.isInRaid = self.isInGroup and GL.IsInRaid();
     self.isInParty = self.isInGroup and not self.isInRaid;
     self.hasAssist = false;
     self.isLead = false;
-    self.isMasterLooter = IsMasterLooter() == true;
+    self.isMasterLooter = GL.IsMasterLooter() == true;
     self.raidIndex = nil;
     self.combatRole = nil;
-    self.classFile = UnitClassBase("player");
+    self.classFile = GL.UnitClassBase("player");
     self.class = strlower(self.classFile);
     self.localizedRace, self.race = UnitRace("player");
     self.race = strlower(self.race);
@@ -128,11 +138,12 @@ function User:refresh()
         -- And check the user's roles in the group
         for index = 1, _G.MAX_RAID_MEMBERS do
             local name, rank, _, _, _, classFile,
-            _, _, _, role, isMasterLooter, combatRole = GetRaidRosterInfo(index);
+            _, _, _, role, isMasterLooter, combatRole = GL.GetRaidRosterInfo(index);
 
+            name = GL:groupMemberIdentity(name);
             GL.Player:cacheClass(name, classFile); -- We cache player classes wherever we can
 
-            if (name == self.name) then
+            if (GL:playerNamesMatch(name, self.name)) then
                 self.role = role;
                 self.raidIndex = index;
                 self.isLead = rank == 2;
@@ -225,6 +236,45 @@ function User:refresh()
     end
 end
 
+--- The name of whoever is master looting: the real master looter or
+--- the master looter of an active Gargul Master Loot session
+---
+---@return string|nil
+function User:effectiveMasterLooter()
+    local lootMethod, masterLooterIndex = GL.GetLootMethod();
+
+    if (lootMethod == "master") then
+        if (self.isMasterLooter) then
+            return self.name;
+        end
+
+        local masterLooterName = masterLooterIndex and GL.GetRaidRosterInfo(masterLooterIndex);
+        return masterLooterName and GL:groupMemberIdentity(masterLooterName) or nil;
+    end
+
+    local Mode = GL.GargulMasterLoot and GL.GargulMasterLoot.Mode;
+    if (Mode and Mode:isActive()) then
+        return Mode:masterLooterName();
+    end
+
+    return nil;
+end
+
+--- Whether someone (real or Gargul Master Loot) is master looting
+---
+---@return boolean
+function User:hasEffectiveMasterLooter()
+    -- The name of a real master looter can't always be resolved, but there is one
+    return GL.GetLootMethod() == "master" or self:effectiveMasterLooter() ~= nil;
+end
+
+--- Whether the current user is the real or Gargul Master Loot master looter
+---
+---@return boolean
+function User:isEffectiveMasterLooter()
+    return self.isMasterLooter or self.isPseudoMasterLooter;
+end
+
 --- Get all of the people who are in the same guild as the current user
 ---
 ---@return table
@@ -236,7 +286,7 @@ function User:guildMembers()
     end
 
     -- We cache guild member results for 5 minutes
-    if (GetServerTime() - self.guildMembersCachedAt <= 300) then
+    if (GL.GetServerTime() - self.guildMembersCachedAt <= 300) then
         return self.GuildMembers;
     end
 
@@ -247,7 +297,7 @@ function User:guildMembers()
         local name, rank, rankIndex, level, classDisplayName, zone, publicNote, officerNote, isOnline, status, classFile = GetGuildRosterInfo(index)
 
         if (name) then
-            local fqn = strlower(name);
+            local fqn = strlower(GL:storedPlayerName(name));
             self.GuildMemberNames[fqn] = fqn;
 
             tinsert(Roster, {
@@ -268,7 +318,11 @@ function User:guildMembers()
     end
 
     self.GuildMembers = Roster;
-    self.guildMembersCachedAt = GetServerTime();
+
+    -- The roster is empty until the server sends it (e.g. right after logging in), don't cache that
+    if (not GL:empty(Roster)) then
+        self.guildMembersCachedAt = GL.GetServerTime();
+    end
 
     return Roster;
 end
@@ -281,11 +335,11 @@ function User:playerIsGuildMember(playerName)
     self:guildMembers();
     self:guildMembers();
 
-    if (not strfind(playerName, "-")) then
+    if (not GL.isForever and not strfind(playerName, "-")) then
         playerName = ("%s-%s"):format(playerName, GL.User.realm);
     end
 
-    playerName = strlower(playerName);
+    playerName = strlower(GL:storedPlayerName(playerName));
     return GL:toboolean(self.GuildMemberNames[playerName]);
 end
 
@@ -302,10 +356,11 @@ function User:groupMembers()
         end
 
         for index = 1, maximumNumberOfGroupMembers do
-            local name, rank, subgroup, level, _, classFile, zone, online, isDead, role, isML = GetRaidRosterInfo(index);
+            local name, rank, subgroup, level, _, classFile, zone, online, isDead, role, isML = GL.GetRaidRosterInfo(index);
 
             if (name) then
                 classFile = classFile or "PRIEST";
+                name = GL:groupMemberIdentity(name);
                 GL.Player:cacheClass(name, classFile); -- We cache player classes wherever we can
                 local realmLessName, realm = GL:stripRealm(name);
                 realm = realm or self.realm;
@@ -313,7 +368,7 @@ function User:groupMembers()
                 tinsert(Roster, {
                     name = realmLessName,
                     realm = realm,
-                    fqn = GL:addRealm(name, realm),
+                    fqn = GL:addRealm(name, realm, false), -- A group lookup calls groupMemberNames, which calls us again
                     rank = rank,
                     subgroup = subgroup,
                     level = level,
@@ -370,7 +425,7 @@ function User:hasActiveGroupMembers()
             return true;
         end
 
-        local name, _, _, _, _, _, _, online = GetRaidRosterInfo(index);
+        local name, _, _, _, _, _, _, online = GL.GetRaidRosterInfo(index);
 
         if (not name) then
             return false;
@@ -394,7 +449,10 @@ function User:unitInGroup(unit)
         return true;
     end
 
-    return GL:toboolean(UnitInParty(GL:formatPlayerName(unit)));
+    local name = GL:formatPlayerName(unit);
+
+    -- On 3.3.5 UnitInParty only knows our own subgroup, and UnitInRaid returns a 0-based index
+    return UnitInRaid(name) ~= nil or GL:toboolean(UnitInParty(name));
 end
 
 --- Return the names of everyone in your party/raid
@@ -402,7 +460,7 @@ end
 function User:groupMemberNames(fqn)
     -- The -1 is used as an extra buffer to make sure we don't miss out on any names...
     -- Race conditions are a pain in the butt and I've seen them happen with this event
-    local timestamp = GetServerTime() - 1;
+    local timestamp = GL.GetServerTime() - 1;
 
     -- The group names changed
     if (self.groupMemberNamesCachedAt <= self.groupSetupChangedAt) then
@@ -443,3 +501,5 @@ function User:isDev()
         "4270976097-2384770663",
     }, self:bth());
 end
+
+GL:registerForInit(User);

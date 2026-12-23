@@ -21,7 +21,7 @@ local CreateFrame, UIParent = CreateFrame, UIParent;
 local sender = "";
 
 local function OnClose(Frame)
-    PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
+    GL.PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
 
     GL.Interface:storePosition(Frame, "PopupDialog");
 
@@ -76,9 +76,9 @@ local Events = {
         self.frame:SetFrameStrata("FULLSCREEN_DIALOG");
 
         -- Make sure the dialog can be closed using the escape key
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(.1, nil, function ()
             table.insert(UISpecialFrames, self.frame:GetName());
-        end, .1);
+        end);
 
         self:SetPoint(GL.Interface:getPosition("PopupDialog"));
         self:Show();
@@ -164,7 +164,7 @@ local function constructor()
     end
 
     local frameName = "GargulIncomingPlusOneDataDialog";
-    Frame = CreateFrame("Frame", frameName, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil);
+    Frame = CreateFrame("Frame", frameName, UIParent, GL.BackdropTemplate);
     Frame:Hide();
 
     Frame:EnableMouse(true);

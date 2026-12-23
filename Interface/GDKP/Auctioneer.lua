@@ -391,7 +391,7 @@ function AuctioneerUI:build()
         PotImage:SetWidth(12)
         PotImage:SetHeight(12)
         PotImage:SetPoint("TOP", 0, 0);
-        PotImage:SetTexture("Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow");
+        PotImage:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Icons\\achievement_guildperk_cashflow");
 
         --[[ TEXT ]]
         ---@type FontString
@@ -567,11 +567,11 @@ function AuctioneerUI:build()
         ExtendButton:SetPoint("TOPLEFT", StopButton, "TOPRIGHT", 1, 0);
         ExtendButton:SetScript("OnClick", function ()
             if (Auctioneer:extend()) then
-                ExtendButton:SetEnabled(false);
+                GL.setEnabled(ExtendButton, false);
 
-                GL.Ace:ScheduleTimer(function ()
-                    ExtendButton:SetEnabled(true);
-                end, 2);
+                GL:after(2, nil, function ()
+                    GL.setEnabled(ExtendButton, true);
+                end);
             end
         end);
 
@@ -581,11 +581,11 @@ function AuctioneerUI:build()
         ShortenButton:SetPoint("TOPLEFT", ExtendButton, "TOPRIGHT", 1, 0);
         ShortenButton:SetScript("OnClick", function ()
             if (Auctioneer:shorten()) then
-                ShortenButton:SetEnabled(false);
+                GL.setEnabled(ShortenButton, false);
 
-                GL.Ace:ScheduleTimer(function ()
-                    ShortenButton:SetEnabled(true);
-                end, 2);
+                GL:after(2, nil, function ()
+                    GL.setEnabled(ShortenButton, true);
+                end);
             end
         end);
 
@@ -595,11 +595,11 @@ function AuctioneerUI:build()
         FinalCallButton:SetPoint("TOPLEFT", ShortenButton, "TOPRIGHT", 1, 0);
         FinalCallButton:SetScript("OnClick", function ()
             if (Auctioneer:finalCall()) then
-                FinalCallButton:SetEnabled(false);
+                GL.setEnabled(FinalCallButton, false);
 
-                GL.Ace:ScheduleTimer(function ()
-                    FinalCallButton:SetEnabled(true);
-                end, 2);
+                GL:after(2, nil, function ()
+                    GL.setEnabled(FinalCallButton, true);
+                end);
             end
         end);
     end
@@ -677,10 +677,10 @@ function AuctioneerUI:build()
         MultiAuctionWindow:SetPoint("RIGHT", Window, "RIGHT", -2, 0);
 
         GL:stopHighlight(MultiAuctionWindow);
-        LCG.PixelGlow_Start(MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
+        LCG.PixelGlow_Start(MultiAuctionWindow, { .59, .5, .82, 1, }, math.floor(Window:GetWidth() / 4), .02, 5, 2);
 
         local Texture = MultiAuctionWindow:CreateTexture(nil,"BACKGROUND");
-        Texture:SetColorTexture(0, 0, 0, .6);
+        Texture:SetTexture(0, 0, 0, .6);
         Texture:SetAllPoints(MultiAuctionWindow)
 
         ---@type Button
@@ -715,7 +715,7 @@ function AuctioneerUI:build()
             -- We use a timer to not call this too often
             GL:after(1, "GDKP.Auctioneer.MultiAuctionWindow.Glow", function ()
                 GL:stopHighlight(Window.MultiAuctionWindow);
-                LCG.PixelGlow_Start(Window.MultiAuctionWindow, { .59, .5, .82, 1, }, Window:GetWidth() / 4, .02, 5, 2);
+                LCG.PixelGlow_Start(Window.MultiAuctionWindow, { .59, .5, .82, 1, }, math.floor(Window:GetWidth() / 4), .02, 5, 2);
             end);
         end
     end);
@@ -786,14 +786,14 @@ function AuctioneerUI:build()
         StartedButtonFrame:Show();
 
         --[[ SHOW TIME REMAINING ON STOP BUTTON ]]
-        GL.Ace:CancelTimer(self.CountdownTimer);
-        self.CountdownTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+        GL:cancelTimer(self.CountdownTimer);
+        self.CountdownTimer = GL:interval(.2, "GDKP.Auctioneer.CountdownTimer", function ()
             local secondsRemaining = Auction:timeRemaining();
 
             if (not secondsRemaining
                 or not Auction.inProgress
             ) then
-                GL.Ace:CancelTimer(self.CountdownTimer);
+                GL:cancelTimer(self.CountdownTimer);
                 StopButton:SetText(L["Stop"]);
                 return;
             end
@@ -803,7 +803,7 @@ function AuctioneerUI:build()
             MinimizedStopButton:SetText(("%s %s%s"):format(L["Stop"], secondsRemaining, L["s"]));
             MinimizedOpenButton:Hide();
             MinimizedStopButton:Show();
-        end, .2);
+        end);
     end;
 
     _G[self.windowName] = Window;
@@ -828,11 +828,11 @@ function AuctioneerUI:buildQueue(Window)
         ---@type ScrollFrame
         local ScrollFrame;
 
-        Queue = CreateFrame("Frame", self.queueWindowName, Window, "BackdropTemplate");
+        Queue = CreateFrame("Frame", self.queueWindowName, Window, GL.BackdropTemplate);
         Queue:SetPoint("TOPLEFT", Window, "TOPRIGHT", -2, 0);
         Queue:SetPoint("BOTTOMLEFT", Window, "BOTTOMRIGHT", -2, 0);
         Queue:SetResizable(true);
-        Queue:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+        Queue:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
         Interface:restoreDimensions(Queue, nil, 300);
         Interface:resizeBounds(Queue, 240, 1);
         Interface:addResizer(Queue);
@@ -902,7 +902,7 @@ function AuctioneerUI:buildQueue(Window)
         IncLabel:SetPoint("TOPLEFT", MinLabel, "TOPRIGHT", 6, 0);
 
         --[[ SCROLLFRAME BOILERPLATE ]]
-        ScrollFrame = CreateFrame("ScrollFrame", nil, Queue, "UIPanelScrollFrameTemplate")
+        ScrollFrame = GL.createScrollFrame(Queue)
         ScrollFrame:SetPoint("TOPLEFT", Queue, "TOPLEFT", 16, -32);
         ScrollFrame:SetPoint("BOTTOMRIGHT", Queue, "BOTTOMRIGHT", -44, 44);
 
@@ -925,13 +925,13 @@ function AuctioneerUI:buildQueue(Window)
 
             ---@type Texture
             local NormalTexture = DeleteButton.normalTexture or DeleteButton:CreateTexture();
-            NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
+            NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\delete");
             NormalTexture:SetAllPoints(DeleteButton);
             DeleteButton:SetNormalTexture(NormalTexture);
 
             ---@type Texture
             local HighlightTexture = DeleteButton:CreateTexture();
-            HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
+            HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\delete");
             NormalTexture:SetAllPoints(DeleteButton);
             DeleteButton:SetHighlightTexture(HighlightTexture);
 
@@ -983,7 +983,7 @@ function AuctioneerUI:buildQueue(Window)
                     return;
                 end
 
-                local bindOnPickup = GL:inTable({ Enum.ItemBind.OnAcquire, Enum.ItemBind.Quest }, Details.bindType);
+                local bindOnPickup = GL:inTable({ GL.Enum.ItemBind.OnAcquire, GL.Enum.ItemBind.Quest }, Details.bindType);
 
                 ---@type Frame
                 local ItemRow = CreateFrame("Frame", nil, ItemHolder);
@@ -1033,7 +1033,7 @@ function AuctioneerUI:buildQueue(Window)
                     local itemRowHeight = ItemRow:GetHeight();
                     ItemRow:StartMoving();
 
-                    MoveTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+                    MoveTimer = GL:interval(.1, "GDKP.Auctioneer.MoveTimer", function ()
                         local _, newMouseY = GetCursorPosition();
 
                         newPosition = math.ceil(originalPosition - ((newMouseY - mouseY) / (itemRowHeight * uiScale)));
@@ -1056,10 +1056,10 @@ function AuctioneerUI:buildQueue(Window)
 
                             LCG.PixelGlow_Start(RowWithGlow, { 1, 1, 1, 1, }, 20, .05, 5, 3);
                         end
-                    end, .1);
+                    end);
                 end);
                 ItemRow:SetScript("OnDragStop", function ()
-                    GL.Ace:CancelTimer(MoveTimer);
+                    GL:cancelTimer(MoveTimer);
                     ItemRow:Hide();
 
                     if (RowWithGlow) then
@@ -1197,7 +1197,7 @@ function AuctioneerUI:buildBidsTable(Window)
             end
 
             local bidder = data[realrow].cols[1].value;
-            local ItemsWonByRollerInTheLast8Hours = GL.AwardedLoot:byWinner(bidder, GetServerTime() - (8 * 60 * 60));
+            local ItemsWonByRollerInTheLast8Hours = GL.AwardedLoot:byWinner(bidder, GL.GetServerTime() - (8 * 60 * 60));
 
             if (GL:empty(ItemsWonByRollerInTheLast8Hours)) then
                 return;

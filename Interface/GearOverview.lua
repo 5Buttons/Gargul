@@ -36,7 +36,7 @@ local function ageLabel(timestamp)
         return "";
     end
 
-    local seconds = math.max(GetServerTime() - timestamp, 0);
+    local seconds = math.max(GL.GetServerTime() - timestamp, 0);
 
     if (seconds < 60) then
         return L["now"];
@@ -128,7 +128,7 @@ function GearOverview:build()
 
     --[[ SCROLLFRAME BOILERPLATE ]]
     ---@type ScrollFrame
-    local ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate");
+    local ScrollFrame = GL.createScrollFrame(Window);
     ScrollFrame:SetPoint("TOP", PlayerLabel, "BOTTOM", 0, -8);
     ScrollFrame:SetPoint("BOTTOM", Window, "BOTTOM", 0, 50);
     ScrollFrame:SetPoint("LEFT", Window, "LEFT", 16);
@@ -173,7 +173,7 @@ function GearOverview:getRow(Window, index)
 
     Row.Highlight = Row:CreateTexture(nil, "BACKGROUND");
     Row.Highlight:SetAllPoints(Row);
-    Row.Highlight:SetColorTexture(1, 1, 1, .05);
+    Row.Highlight:SetTexture(1, 1, 1, .05);
     Row.Highlight:Hide();
 
     Row.Name = Row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
@@ -218,7 +218,7 @@ function GearOverview:getIcon(Row, index)
     end
 
     ---@type Button
-    Icon = CreateFrame("Button", nil, Row, "BackdropTemplate");
+    Icon = CreateFrame("Button", nil, Row, GL.BackdropTemplate);
     Icon:SetSize(ICON_SIZE, ICON_SIZE);
     Icon:SetPoint("LEFT", Row, "LEFT", 4 + NAME_WIDTH + AGE_WIDTH + ((index - 1) * ICON_PITCH), 0);
     Icon:SetBackdrop({ edgeFile = "Interface/Buttons/WHITE8X8", edgeSize = 1, });

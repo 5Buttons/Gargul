@@ -30,6 +30,16 @@ local OutdatedActionLabels = {
 local PriorityByAction = {
     [Actions.startRollOff] = "NORMAL",
     [Actions.stopRollOff] = "NORMAL",
+    [Actions.broadcastLootCouncilVotes] = "NORMAL",
+    [Actions.gmlActivate] = "NORMAL",
+    [Actions.gmlOptInRequest] = "NORMAL",
+    [Actions.gmlHeartbeat] = "NORMAL",
+    [Actions.gmlStateChange] = "NORMAL",
+    [Actions.gmlEnd] = "NORMAL",
+    [Actions.gmlSyncRequest] = "NORMAL",
+    [Actions.gmlAssign] = "ALERT",
+    [Actions.gmlRollReceived] = "ALERT",
+    [Actions.gmlActions] = "NORMAL",
 };
 
 Comm.Actions = {
@@ -140,6 +150,39 @@ Comm.Actions = {
     [Actions.requestRollOffBoostedRanges] = function (Message)
         GL.RollOff:respondToBoostedRangesRequest(Message);
     end,
+    [Actions.broadcastLootCouncilVotes] = function (Message)
+        GL.LootCouncil:receiveVotes(Message);
+    end,
+    [Actions.gmlOptInRequest] = function (Message)
+        GL.GargulMasterLoot.Mode:onOptInRequest(Message);
+    end,
+    [Actions.gmlActivate] = function (Message)
+        GL.GargulMasterLoot.Mode:onActivate(Message);
+    end,
+    [Actions.gmlEnd] = function (Message)
+        GL.GargulMasterLoot.Mode:onEnd(Message);
+    end,
+    [Actions.gmlSyncRequest] = function (Message)
+        GL.GargulMasterLoot.Mode:onSyncRequest(Message);
+    end,
+    [Actions.gmlHeartbeat] = function (Message)
+        GL.GargulMasterLoot.Monitor:onHeartbeat(Message);
+    end,
+    [Actions.gmlPassReport] = function (Message)
+        GL.GargulMasterLoot.Monitor:onPassReport(Message);
+    end,
+    [Actions.gmlStateChange] = function (Message)
+        GL.GargulMasterLoot.Monitor:onStateChange(Message);
+    end,
+    [Actions.gmlAssign] = function (Message)
+        GL.GargulMasterLoot.Client:onAssign(Message);
+    end,
+    [Actions.gmlRollReceived] = function (Message)
+        GL.GargulMasterLoot.Monitor:onRollReceived(Message);
+    end,
+    [Actions.gmlActions] = function (Message)
+        GL.GargulMasterLoot.Mode:onActions(Message);
+    end,
 };
 
 function Comm:_init()
@@ -151,7 +194,9 @@ function Comm:_init()
     self.channel = GL.Data.Constants.Comm.channel;
 
     -- Register the Ace Comm channel listener
-    GL.Ace:RegisterComm(self.channel, Comm.listen);
+    GL.Ace:RegisterComm(self.channel, function (...)
+        return GL.Profiler:measure("Comm receive", Comm.listen, ...);
+    end);
 
     -- Store the default ChatThrottleLib burst and CPS values
     self.defaultBurstValue = _G.ChatThrottleLib.BURST or 4000;
@@ -208,9 +253,9 @@ function Comm:send(CommMessage, broadcastFinishedCallback, packageSentCallback)
         _G.ChatThrottleLib.MAX_CPS = 200;
 
         -- Make sure we reset the values even if the message couldn't be sent
-        throttleResetTimer = GL.Ace:ScheduleTimer(function ()
+        throttleResetTimer = GL:after(20, nil, function ()
             stopThrottling();
-        end, 20);
+        end);
     end
 
     -- Make sure we can keep an eye on comm behavior
@@ -228,11 +273,12 @@ function Comm:send(CommMessage, broadcastFinishedCallback, packageSentCallback)
     local traceID = CommMessage.traceID;
     GL.CommRecorder:recordSend(action, priority, distribution, recipient, stringLength, traceID);
     local sendStartedAt = GetTime();
+    local wowRecipient = distribution == "WHISPER" and GL.nameForAPI(GL:unitPlayerName(recipient)) or recipient;
 
-    GL.Ace:SendCommMessage(self.channel, compressedMessage, distribution, recipient, priority, function (_, sent, textlen)
+    GL.Ace:SendCommMessage(self.channel, compressedMessage, distribution, wowRecipient, priority, function (_, sent, textlen)
         -- Cancel the throttle reset timer if it exists
         if (throttleResetTimer) then
-            GL.Ace:CancelTimer(throttleResetTimer);
+            GL:cancelTimer(throttleResetTimer);
         end
 
         GL.CommRecorder:recordSent(action, GL.CommRecorder:msSince(sendStartedAt), sent, textlen, traceID);
@@ -253,9 +299,9 @@ function Comm:send(CommMessage, broadcastFinishedCallback, packageSentCallback)
             end
         else
             -- Make sure we reset the values even if the message couldn't be sent in full
-            throttleResetTimer = GL.Ace:ScheduleTimer(function ()
+            throttleResetTimer = GL:after(5, nil, function ()
                 stopThrottling();
-            end, 5);
+            end);
         end
     end);
 end
@@ -296,8 +342,8 @@ function Comm:listen(payload, distribution, playerName)
     if (type(payload) ~= "table"
         -- This message is not meant for us (this can happen when whispers are forcefully sent on raid/group etc
         or (payload.recipient and (
-            not GL:iEquals(payload.recipient, GL.User.fqn)
-            and not GL:iEquals(payload.recipient, GL.User.name)
+            not GL:playerNamesMatch(payload.recipient, GL.User.fqn)
+            and not GL:playerNamesMatch(payload.recipient, GL.User.name)
         ))
     ) then
         GL.CommRecorder:recordDrop(GL.CommRecorder.DropReason.notForMe, type(payload) == "table" and payload.action or nil, playerName);
@@ -309,8 +355,9 @@ function Comm:listen(payload, distribution, playerName)
     if (not payload.senderFqn and playerName) then
         payload.senderFqn = GL:formatPlayerName(playerName, { includeRealm = "always", });
     elseif (payload.senderFqn) then
-        local ciSenderFqn = strlower(strtrim(payload.senderFqn));
-        local ciPlayerName = strlower(strtrim(playerName));
+        -- On Forever the sender can be "Cline Gloomhaunt" or "Cline-Gloomhaunt"
+        local ciSenderFqn = strlower(strtrim(GL:storedPlayerName(payload.senderFqn)));
+        local ciPlayerName = strlower(strtrim(GL:storedPlayerName(playerName)));
 
         -- This indicates potential source code tampering
         if (not GL:strStartsWith(ciSenderFqn, ciPlayerName)) then
@@ -337,8 +384,8 @@ function Comm:listen(payload, distribution, playerName)
 
     -- Was this sent by ourself?
     Sender.isSelf = GL:iEquals(Sender.id, GL.User.id)
-        or GL:iEquals(playerName, GL.User.name)
-        or GL:iEquals(Sender.name, GL.User.name);
+        or GL:playerNamesMatch(playerName, GL.User.name)
+        or GL:playerNamesMatch(Sender.name, GL.User.name);
 
     -- The person sending us the message has an old version that's not compatible with ours, let him know!
     if (not Sender.isSelf
@@ -409,6 +456,7 @@ function Comm:listen(payload, distribution, playerName)
 end
 
 local WarnedAboutCommAction = {};
+local ActionNames;
 --- Dispatch incoming messages to their handlers
 ---
 ---@param CommMessage CommMessage
@@ -435,6 +483,12 @@ function Comm:dispatch(CommMessage, stringLength)
             end
         end
 
+        if (GL.Profiler.tracking) then
+            ActionNames = ActionNames or GL:tableFlip(Actions);
+
+            return GL.Profiler:measure(("Comm %s"):format(tostring(ActionNames[action] or action)), Comm.Actions[action], CommMessage);
+        end
+
         return Comm.Actions[action](CommMessage);
     end
 
@@ -448,4 +502,4 @@ function Comm:dispatch(CommMessage, stringLength)
     WarnedAboutCommAction[action] = true;
 end
 
-GL:debug("Comm.lua");
+GL:registerForInit(Comm);

@@ -36,7 +36,7 @@ function GDKP:settingsForItemID(itemID)
     local defaultMinimum = Settings:get("GDKP.defaultMinimumBid");
     local defaultIncrement = Settings:get("GDKP.defaultIncrement");
     if (GL:count(Settings:get("GDKP.ItemLevelDetails")) > 0) then
-        local itemLevel = tonumber(GetDetailedItemLevelInfo(itemID) or 0);
+        local itemLevel = tonumber(GL.C_Item.GetDetailedItemLevelInfo(itemID) or 0);
 
         -- If there are item level specific settings then use them
         if (itemLevel > 0) then
@@ -69,7 +69,7 @@ end
 ---@return nil
 function GDKP:importPerItemSettings(data)
     if (type(data) ~= "string" or GL:empty(data)) then
-        GL:error("Nothing to import!");
+        GL:error(L["Nothing to import!"]);
         return;
     end
 

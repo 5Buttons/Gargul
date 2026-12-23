@@ -75,8 +75,19 @@ function AwardedLoot:_init()
 
     -- Add item GUIDs to previously awarded items that don't have a GUID linked yet
     Events:register("AwardedLootBagUpdateDelayedListener", "BAG_UPDATE_DELAYED", function ()
+        if (GL.isLegacy) then
+            self:followMovedItems();
+        end
+
         self:addItemGUIDtoItemsAwardedToSelf();
     end);
+
+    -- We need to know what's in our bags before the first item moves
+    if (GL.isLegacy) then
+        Events:register("AwardedLootEnteringWorldListener", "PLAYER_ENTERING_WORLD", function ()
+            self:followMovedItems();
+        end);
+    end
 
     -- Automatically mark an item as awarded when someone receives it
     Events:register("AwardedLootItemReceived", "GL.ITEM_RECEIVED", function (_, Details)
@@ -110,6 +121,11 @@ function AwardedLoot:_init()
             return;
         end
 
+        -- Gargul Master Loot awarded this item when it was assigned
+        if (GL.GargulMasterLoot.Monitor:claimAward(Details.itemID, Details.playerName)) then
+            return;
+        end
+
         -- We set auto trading to false for a split second since there's nothing to auto-trade for automatically awarded items
         local autoAward = Settings:get("AwardingLoot.autoTradeAfterAwardingAnItem");
         Settings:set("AwardingLoot.autoTradeAfterAwardingAnItem", false, true);
@@ -134,7 +150,7 @@ end
 function AwardedLoot:tooltipLines(itemLink)
     local itemID = GL:getItemIDFromLink(itemLink);
 
-    local fiveHoursAgo = GetServerTime() - 18000;
+    local fiveHoursAgo = GL.GetServerTime() - 18000;
     local loadItemsGTE = math.min(fiveHoursAgo, GL.loadedOn);
     local winnersAvailable = false;
     local Lines = { ("\n|c00efb8cd%s|r"):format(L["Awarded To"]) };
@@ -218,12 +234,12 @@ end
 ---@return table
 function AwardedLoot:winnersToTradeForItemID(itemID)
     local Winners = {};
-    local fiveHoursAgo = GetServerTime() - 18000;
+    local fiveHoursAgo = GL.GetServerTime() - 18000;
     local loadItemsGTE = math.min(fiveHoursAgo, GL.loadedOn);
     for _, Loot in pairs(DB:get("AwardHistory")) do
         (function ()
             -- We didn't award this item
-            if (not GL:iEquals(Loot.awardedBy, GL.User.fqn)) then
+            if (not GL:playerNamesMatch(Loot.awardedBy, GL.User.fqn)) then
                 return;
             end
 
@@ -310,6 +326,25 @@ function AwardedLoot:deleteWinner(checksum, adjustPoints, broadcast)
     end
 end
 
+--- Append the winner's +1 total to an award message when enabled and above 0
+---
+---@param message string
+---@param winner string
+---@param displayName string
+---@return string
+function AwardedLoot:appendPlusOnes(message, winner, displayName)
+    if (not GL.Settings:get("AwardingLoot.announcePlusOnes")) then
+        return message;
+    end
+
+    local plusOnes = GL.PlusOnes:getPlusOnes(winner);
+    if (not GL:higherThanZero(plusOnes)) then
+        return message;
+    end
+
+    return message .. (L.CHAT[" %s now has +%s"]):format(displayName, plusOnes);
+end
+
 --- Edit the winner of an item
 ---
 ---@param checksum string
@@ -325,7 +360,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     winner = GL:addRealm(winner);
 
     -- Nothing changed, silly player stuff
-    if (GL:iEquals(winner, AwardEntry.awardedTo)) then
+    if (GL:playerNamesMatch(winner, AwardEntry.awardedTo)) then
         return;
     end
 
@@ -340,7 +375,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
     AwardEntry.awardedBy = GL.User.fqn;
 
     -- If we awarded to ourselves then we should already have the item
-    if (strlower(winner) == strlower(GL.User.fqn)) then
+    if (GL:playerNamesMatch(winner, GL.User.fqn)) then
         AwardEntry.received = true;
     end
 
@@ -384,7 +419,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
 
         -- Announce awarded item on RAID or RAID_WARNING
         GL:sendChatMessage(
-            awardMessage,
+            self:appendPlusOnes(awardMessage, winner, winner),
             channel
         );
 
@@ -414,7 +449,7 @@ function AwardedLoot:editWinner(checksum, winner, announce)
         and (GL.Settings:get("AwardingLoot.autoTradeInCombat") or
             not UnitAffectingCombat("player")
         )
-        and GL.User.fqn ~= winner
+        and not GL:playerNamesMatch(GL.User.fqn, winner)
     ) then
         self:initiateTrade(AwardEntry);
     end
@@ -453,6 +488,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     BRCost = winner.BRCost;
     RollBracket = winner.RollBracket;
     Rolls = winner.Rolls;
+    local LootCouncilDetails = type(winner.LootCouncil) == "table" and winner.LootCouncil or nil;
 
     winner = winner.winner;
     local isDisenchanted = winner == GL.Exporter.disenchantedItemIdentifier;
@@ -484,7 +520,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     if (not dateProvided and type(date) == "number") then
         timestamp = date;
     else
-        timestamp = GetServerTime();
+        timestamp = GL.GetServerTime();
     end
 
     if (type(winner) ~= "string"
@@ -595,7 +631,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         awardedBy = GL.User.fqn,
         timestamp = timestamp,
         softresID = GL.DB:get("SoftRes.MetaData.id"),
-        received = automaticallyAwarded or GL:iEquals(winner, GL.User.name) or GL:iEquals(winner, GL.User.fqn),
+        received = automaticallyAwarded or GL:playerNamesMatch(winner, GL.User.name) or GL:playerNamesMatch(winner, GL.User.fqn),
         winnerClass = Constants.UnitClasses[class],
         BRCost = tonumber(BRCost),
         GDKPCost = tonumber(gdkpCost),
@@ -607,6 +643,9 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         TMB = isWishlisted or isPrioritized,
         winningRollType = RollBracket and RollBracket[1],
         Rolls = Rolls or {},
+        LC = LootCouncilDetails ~= nil,
+        LCVotes = LootCouncilDetails and LootCouncilDetails.votes or nil,
+        LCVoters = LootCouncilDetails and LootCouncilDetails.Voters or nil,
     };
 
     if (AwardEntry.BRCost and GL:gt(AwardEntry.BRCost, 0)) then
@@ -620,7 +659,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     if (AwardEntry.itemGUID) then
         -- Insert the awarded itemGUID in the recently awarded item table for trade timer purposes
         DB:set("RecentlyAwardedItems." .. AwardEntry.itemGUID, AwardEntry);
-    elseif (GL:iEquals(winner, GL.User.name)) then
+    elseif (GL:playerNamesMatch(winner, GL.User.name)) then
         self.AwardedToSelfWithoutAnItemGUID[AwardEntry.checksum] = AwardEntry;
     end
 
@@ -663,9 +702,13 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
 
         end
 
+        if (AwardEntry.LC and GL.Settings:get("LootCouncil.showVotesOnAward", true)) then
+            awardMessage = awardMessage .. (L.CHAT[" (LC votes: %s)"]):format(AwardEntry.LCVotes or 0);
+        end
+
         -- Announce awarded item on RAID or RAID_WARNING
         GL:sendChatMessage(
-            awardMessage,
+            self:appendPlusOnes(awardMessage, winner, awardedTo),
             channel
         );
 
@@ -704,7 +747,7 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
         elseif (not GL.DroppedLoot.lootWindowIsOpened
 
             -- No need to trade with ourselves
-            and not GL:iEquals(GL.User.fqn, winner)
+            and not GL:playerNamesMatch(GL.User.fqn, winner)
 
             -- Auto trading is disabled
             and GL.Settings:get("AwardingLoot.autoTradeAfterAwardingAnItem")
@@ -752,6 +795,67 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     end);
 
     return checksum;
+end
+
+--- 3.3.5 has no item GUIDs, ours are made up of the bag, slot and item ID. Move the awarded
+--- mark along when an item changes slots and drop it when the item leaves our bags
+---
+---@return nil
+function AwardedLoot:followMovedItems()
+    local Previous, Current = self.BagContents, {};
+
+    GL:forEachItemInBags(function (Location)
+        -- Item ID and random suffix, the rest of the link (e.g. our level) can change in place
+        local itemID, suffixID = GL.C_Item.GetItemLink(Location):match("item:(%d+):%-?%d+:%-?%d+:%-?%d+:%-?%d+:%-?%d+:(%-?%d+)");
+        if (itemID) then
+            Current[GL.C_Item.GetItemGUID(Location)] = itemID .. ":" .. suffixID;
+        end
+    end);
+
+    -- Empty bags usually mean the client hasn't loaded them yet
+    if (not next(Current)) then
+        return;
+    end
+
+    self.BagContents = Current;
+    if (not Previous) then
+        return;
+    end
+
+    local Appeared = {};
+    for itemGUID, item in pairs(Current) do
+        if (Previous[itemGUID] ~= item) then
+            Appeared[item] = Appeared[item] or {};
+            tinsert(Appeared[item], itemGUID);
+        end
+    end
+
+    local RecentlyAwardedItems = GL.DB.RecentlyAwardedItems;
+    local Moved = {};
+    for itemGUID, Award in pairs(RecentlyAwardedItems) do
+        if (Previous[itemGUID] and Previous[itemGUID] ~= Current[itemGUID]) then
+            Moved[itemGUID] = Award;
+        end
+    end
+
+    -- Clear every old slot first, two awarded items can swap places
+    for itemGUID in pairs(Moved) do
+        RecentlyAwardedItems[itemGUID] = nil;
+    end
+
+    for itemGUID, Award in pairs(Moved) do
+        local newItemGUID = tremove(Appeared[Previous[itemGUID]] or {});
+        local HistoryEntry = GL.DB.AwardHistory[Award.checksum];
+
+        Award.itemGUID = newItemGUID;
+        if (HistoryEntry) then
+            HistoryEntry.itemGUID = newItemGUID;
+        end
+
+        if (newItemGUID) then
+            RecentlyAwardedItems[newItemGUID] = Award;
+        end
+    end
 end
 
 ---@return nil
@@ -816,7 +920,7 @@ function AwardedLoot:byWinner(winner, after)
     local Entries = {};
     for checksum, AwardEntry in pairs(DB:get("AwardHistory")) do
         if ((not after or AwardEntry.timestamp > after)
-            and AwardEntry.awardedTo == winner
+            and GL:playerNamesMatch(AwardEntry.awardedTo, winner)
             and not GL:empty(AwardEntry.timestamp)
             and not GL:empty(AwardEntry.itemLink)
         ) then
@@ -835,7 +939,7 @@ function AwardedLoot:initiateTrade(AwardDetails)
     local tradingPartner = AwardDetails.awardedTo;
 
     -- No need to trade with yourself
-    if (GL:iEquals(tradingPartner, GL.User.fqn)) then
+    if (GL:playerNamesMatch(tradingPartner, GL.User.fqn)) then
         return;
     end
 
@@ -853,7 +957,7 @@ function AwardedLoot:initiateTrade(AwardDetails)
     end
 
     if (not TradeFrame:IsShown()
-        and not GL:iEquals(tradingPartner, GL.User.fqn)
+        and not GL:playerNamesMatch(tradingPartner, GL.User.fqn)
     ) then
         -- Open a trade window with the winner
         GL.TradeWindow:open(tradingPartner, function (success)
@@ -890,15 +994,15 @@ function AwardedLoot:tradeInitiated()
     end
 
     -- Check if we're trading the designated disenchanter
-    local tradedPlayerIsDisenchanter = GL:iEquals(GL:addRealm(tradingPartner), GL.PackMule.disenchanter);
+    local tradedPlayerIsDisenchanter = GL:playerNamesMatch(GL:addRealm(tradingPartner), GL.PackMule.disenchanter);
 
     -- Check whether there are any awarded items that need to be traded to your trading partner
-    local threeHoursAgo = GetServerTime() - 10800;
+    local threeHoursAgo = GL.GetServerTime() - 10800;
 
     -- Loop through our awarded loot table in reverse
     for _, Loot in pairs(DB:get("AwardHistory")) do
         -- Our trading partner changed in the meantime, stop!
-        if (not GL:iEquals(tradingPartner, GL:tableGet(GL.TradeWindow, "State.partner", ""))) then
+        if (not GL:playerNamesMatch(tradingPartner, GL:tableGet(GL.TradeWindow, "State.partner", ""))) then
             break;
         end
 
@@ -909,7 +1013,7 @@ function AwardedLoot:tradeInitiated()
 
             -- Check whether this item is meant for our current trading partner
             if (Loot.received -- The item was already received by the winner, no need to check further
-                or (not GL:iEquals(Loot.awardedTo, tradingPartner)
+                or (not GL:playerNamesMatch(Loot.awardedTo, tradingPartner)
                     -- The item is marked as disenchanted and our trading partner is the designated enchanter
                     and (Loot.awardedTo ~= GL.Exporter.disenchantedItemIdentifier
                     or not tradedPlayerIsDisenchanter
@@ -947,7 +1051,7 @@ function AwardedLoot:tradeCompleted(Details)
         return;
     end
 
-    local threeHoursAgo = GetServerTime() - 10800;
+    local threeHoursAgo = GL.GetServerTime() - 10800;
 
     -- Loop through our awarded loot table in reverse
     for checksum, Loot in pairs(DB:get("AwardHistory")) do
@@ -958,7 +1062,7 @@ function AwardedLoot:tradeCompleted(Details)
             end
 
             -- The item is not meant for the person we traded with, skip it
-            if (not GL:iEquals(Details.partner, Loot.awardedTo)
+            if (not GL:playerNamesMatch(Details.partner, Loot.awardedTo)
                 and (not tradedDisenchanter
                     or Loot.awardedTo ~= GL.Exporter.disenchantedItemIdentifier
                 )
@@ -1172,6 +1276,8 @@ function AwardedLoot:awardEntryForComm(AwardEntry)
         SR = AwardEntry.SR,
         WL = AwardEntry.WL,
         PL = AwardEntry.PL,
+        LC = AwardEntry.LC and 1 or nil,
+        LCVotes = AwardEntry.LCVotes,
         Rolls = Rolls,
     };
 end
@@ -1225,6 +1331,8 @@ function AwardedLoot:awardEntryFromComm(Award, Sender)
         WL = GL:toboolean(Award.WL),
         PL = GL:toboolean(Award.PL),
         TMB = GL:toboolean(Award.WL) or GL:toboolean(Award.PL),
+        LC = GL:toboolean(Award.LC),
+        LCVotes = Award.LCVotes,
         Rolls = self:rollsFromComm(Award.Rolls, Award.timestamp),
     };
 end
@@ -1264,10 +1372,19 @@ function AwardedLoot:receiveAwardedItem(Award, Sender)
         return GL:warning("Couldn't process award result in AwardedLoot:receiveAwardedItem");
     end
 
-    -- Show an item won alert on TBC+ and Forever. Hydrate, an ID would lose the bonus IDs
-    if ((not GL.isEra or GL.isForever)
+    if (GL.isLegacy and GL:playerNamesMatch(Award.awardedTo, GL.User.name)) then
+        GL:hydrateItemLink(Award.itemLink, function (itemLink)
+            if (itemLink) then
+                GL.Interface.Alerts:fire("Item", itemLink, L["You won"], "");
+            end
+        end);
+
+    -- Show an item won alert on TBC+ and Forever. Hydrate, an ID would lose the bonus IDs.
+    -- Gargul Master Loot items are won through a roll, which already shows Blizzard's own alert
+    elseif ((not GL.isEra or GL.isForever)
         and _G.LootWonAlertFrame_SetUp
-        and GL:iEquals(Award.awardedTo, GL.User.name)
+        and GL:playerNamesMatch(Award.awardedTo, GL.User.name)
+        and not GL.GargulMasterLoot.Monitor:wasAssigned(itemID, GL.User.name)
     ) then
         GL:hydrateItemLink(Award.itemLink, function (itemLink)
             if (not itemLink) then
@@ -1363,3 +1480,5 @@ function AwardedLoot:processAwardMutations(CommMessage)
         end
     end
 end
+
+GL:registerForInit(AwardedLoot);

@@ -37,11 +37,11 @@ function PlusOnes:_init()
 
     -- Make sure PlusOnes changes are only broadcasted once every 3 seconds
     GL.Events:register("PlusOnesUpdateQueuedListener", "GL.PLUSONES_UPDATE_QUEUED", function ()
-        GL.Ace:CancelTimer(self.QueuedUpdateBroadcastTimer);
+        GL:cancelTimer(self.QueuedUpdateBroadcastTimer);
 
-        self.QueuedUpdateBroadcastTimer = GL.Ace:ScheduleTimer(function ()
+        self.QueuedUpdateBroadcastTimer = GL:after(3, nil, function ()
             self:broadcastQueuedUpdates();
-        end, 3);
+        end);
     end);
 
     self:materializeData();
@@ -74,7 +74,7 @@ function PlusOnes:playerIsTrusted(playerName)
     local trustedPlayerCSV = GL.Settings:get("PlusOnes.automaticallyAcceptDataFrom", "");
     local TrustedPlayers = GL:explode(trustedPlayerCSV, ",");
     for _, player in pairs(TrustedPlayers) do
-        if (GL:iEquals(GL:formatPlayerName(player), playerName)) then
+        if (GL:playerNamesMatch(GL:formatPlayerName(player), playerName)) then
             return true;
         end
     end
@@ -147,6 +147,8 @@ end
 ---@param sender string
 ---@return nil
 function PlusOnes:handleWhisperCommand(_, message, sender)
+    message = message:gsub("^%?", "!");
+
     local validPrefixDetected = false;
     for _, prefix in pairs(GL:explode(L["!plusone|!po|!+1"], "|") or {}) do
         if (GL:strStartsWith(message, prefix)) then
@@ -283,7 +285,7 @@ function PlusOnes:setPlusOnes(name, plusOne, dontBroadcast)
     end
 
     DB:set("PlusOnes.Totals." .. playerGUID, plusOne);
-    DB:set("PlusOnes.MetaData.updatedAt", GetServerTime());
+    DB:set("PlusOnes.MetaData.updatedAt", GL.GetServerTime());
 
     if (not dontBroadcast
         and GL.Settings:get("PlusOnes.automaticallyShareData")
@@ -313,7 +315,7 @@ function PlusOnes:deletePlusOnes(name, dontBroadcast)
 
     self.MaterializedData.DetailsByPlayerName[playerGUID] = nil;
     DB.PlusOnes.Totals[playerGUID] = nil;
-    DB:set("PlusOnes.MetaData.updatedAt", GetServerTime());
+    DB:set("PlusOnes.MetaData.updatedAt", GL.GetServerTime());
 
     if (not dontBroadcast
         and GL.Settings:get("PlusOnes.automaticallyShareData")
@@ -370,8 +372,8 @@ function PlusOnes:import(data, openOverview, MetaData)
     DB:set("PlusOnes", {
         Totals = Totals,
         MetaData = {
-            importedAt = MetaData.importedAt or GetServerTime(),
-            updatedAt = MetaData.updatedAt or GetServerTime(),
+            importedAt = MetaData.importedAt or GL.GetServerTime(),
+            updatedAt = MetaData.updatedAt or GL.GetServerTime(),
             uuid = MetaData.uuid or GL:uuid(),
         },
     });
@@ -591,7 +593,7 @@ function PlusOnes:requestData()
 
         -- Master looting is active, return the name of the master looter
         if (lootMethod == "master") then
-            return GetRaidRosterInfo(masterLooterIndex);
+            return GL.GetRaidRosterInfo(masterLooterIndex);
         end
 
         -- Fetch the group leader
@@ -601,7 +603,7 @@ function PlusOnes:requestData()
         end
 
         for index = 1, maximumNumberOfGroupMembers do
-            local name, rank = GetRaidRosterInfo(index);
+            local name, rank = GL.GetRaidRosterInfo(index);
 
             -- Rank 2 means leader
             if (name and rank == 2) then
@@ -792,7 +794,7 @@ function PlusOnes:receiveUpdate(CommMessage)
     end
 
     -- No need to update our tables if we broadcasted them ourselves
-    if (CommMessage.Sender.name == GL.User.name) then
+    if (GL:playerNamesMatch(CommMessage.Sender.name, GL.User.name)) then
         GL:debug("PlusOnes:receiveUpdate received by self, skip");
         return;
     end
@@ -891,3 +893,6 @@ end
 function PlusOnes:triggerChangeEvent()
     GL.Events:fire("GL.PLUSONES_CHANGED");
 end
+
+-- materializeData stamps names with User.realm
+GL:registerForInit(PlusOnes, { "User", });

@@ -7,6 +7,8 @@ local Events = GL.Events;
 local Test = {
     Classes = {"druid","hunter","mage","paladin","priest","rogue","shaman","warlock","warrior","death knight",},
     DroppedLoot = {},
+    ForeverFirstNames = { "Aldric", "Bram", "Brena", "Caspian", "Cline", "Corwin", "Dorian", "Edda", "Elowen", "Fennick", "Galen", "Garrow", "Halric", "Harlan", "Ingra", "Isolde", "Jorvik", "Kaela", "Liesel", "Lorne", "Maelis", "Mirel", "Nyssa", "Odric", "Orrin", "Perrin", "Quilla", "Rhosyn", "Rowena", "Sable", "Seren", "Tamsin", "Thane", "Torvald", "Ulric", "Vesna", "Wrenna", "Yorick", "Ysolde", "Zarah", },
+    ForeverLastNames = { "Ashgrove", "Barrowind", "Blackthorn", "Briarwood", "Brightwater", "Cindervale", "Coldforge", "Copperkettle", "Dawnmantle", "Deepwell", "Duskwhisper", "Emberfall", "Fairwind", "Frostmantle", "Gloomhaunt", "Greywater", "Grimshaw", "Highcliff", "Hollowbrook", "Ironvale", "Kettleburn", "Longmarch", "Mossfeld", "Nightbloom", "Ravenmoor", "Saltmarsh", "Shadowmere", "Silverleaf", "Stonebridge", "Stormcrest", "Swiftbrook", "Tallowmere", "Thornwood", "Underhill", "Whitlock", "Wintermere", "Wolfsbane", "Yarrowby", },
     Mail = {},
     Names = {"Aiyana","Callum","Virginia","Laylah","Isabell","Javon","Miley","Ian","Isai","Ahmad","Campbell","Bobby","Karter","Brooklynn","Asher","Maci","Gael","Jamal","Zion","Sarahi","Kierra","Perla","Rylie","Lorelei","John","Madeleine","Jadiel","Billy","Jazmin","Keon","Stephany","George","Malcolm","Brenden","Daphne","Dane","Derek","Marcel","Madilynn","Enrique","Cindy","Amir","Melvin","Anya","Ali","Rex","Lewis","Parker","Carl","Arnav","Kamari","Jessie","Madelynn","Heath","Haleigh","Madyson","Jorden","Amya","Elisa","Marques","Ana","Miracle","Abdiel","Dale","Sincere","Marin","Karina","Clay","Caden","Eve","Rubi","Zavier","Megan","Payton","Peyton","Emmett","Diego","Joaquin","German","Tania","Miguel","Malachi","Martin","Richard","Allison","Avah","Kamora","Deborah","Esperanza","Konnor","Isla","Tess","Keely","Margaret","Rory","Jake","Averie","Ally","Craig","Gage","Oswaldo","Kaitlynn","Ashley","Davian","Mauricio","Brandon","Aryana","Douglas","Kyan","Carsen","Mikaela","Regan","Theodore","Maximillian","Luke","Dixie","Makenna","Keagan","Mallory","America",},
     Locale = {},
@@ -561,14 +563,14 @@ function Test.TradeState:all(secondsBetweenScenarios)
         for _, name in ipairs(Names) do
             delay = delay + secondsBetweenScenarios;
 
-            GL.Ace:ScheduleTimer(function ()
+            GL:after(delay, nil, function ()
                 Test.TradeState[name](Test.TradeState);
-            end, delay);
+            end);
         end
 
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(delay + secondsBetweenScenarios, nil, function ()
             GL:success("Done with Test.TradeState:all()!");
-        end, delay + secondsBetweenScenarios);
+        end);
     end);
 end
 
@@ -612,13 +614,13 @@ function Test.PackMule:whoReceivesItem(itemID, lootMethod)
     end);
 
     -- Just in case the callback fails
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(1, nil, function ()
         GL.GetLootMethod = oldGetLootMethod;
         GL.User.isMasterLooter = oldIsMasterLooter;
         GL.User.isInGroup = oldIsInGroup;
         GL.User.isInRaid = oldIsInRaid;
         GL.User.isInParty = oldIsInParty;
-    end, 1);
+    end);
 end
 
 --[[ Enable a random trade time remaining for a specific item
@@ -664,20 +666,72 @@ function Test.PackMule:roundRobin(itemID)
     end
 end
 
---[[ Simulate being in an X-man group
-/script _G.Gargul.Test:simulateGroup(25)
+--[[ Simulate being in an X-man group (40 max). Simulated players also accept Gargul Master Loot
+and show up in its assign window, start the session from a real group (you plus at least one other player).
+/script _G.Gargul.Test:simulateGroup(40)
 ]]
+local SIMULATED_GML_TIMER_ID = "Test.simulateGroup.GargulMasterLoot";
 local groupMembersOverridden = false;
 local groupMembersFunction = nil;
+local SimulatedIdentities = {};
+
+--- Simulated players accept Gargul Master Loot, keep sending heartbeats and hold every roll waiting for an assignment
+---
+---@return nil
+local function syncSimulatedGargulMasterLoot()
+    local Mode = GL.GargulMasterLoot.Mode;
+    local Monitor = GL.GargulMasterLoot.Monitor;
+    local Members = (Mode.Check and Mode.Check.Members) or (Mode:isMasterLooter() and Mode.Members);
+    if (not Members) then
+        return;
+    end
+
+    -- Add them before a roster update does, that would whisper them an opt-in request
+    Mode:syncMembers(Members);
+
+    local now = GetTime();
+    for id in pairs(SimulatedIdentities) do
+        local Entry = Members[id];
+        if (Entry) then
+            Entry.status = "accepted";
+            Entry.version = GL.version;
+            Entry.lastSeen = now;
+        end
+    end
+
+    if (Mode.Check) then
+        return;
+    end
+
+    local changed = false;
+    for _, Roll in ipairs(Monitor:pendingAssignments()) do
+        for id in pairs(SimulatedIdentities) do
+            local Entry = Members[id];
+            if (Entry and Entry.online and not Roll.Received[id]) then
+                Roll.Received[id] = { bagSpace = math.random(10) > 1, };
+                changed = true;
+            end
+        end
+    end
+
+    if (changed) then
+        Monitor:assignmentsChanged();
+    end
+end
+
 function Test:simulateGroup(numberOfPlayers, includeSelf, includeCurrentGroupMembers)
     local Players = {};
-    numberOfPlayers = numberOfPlayers or 25;
+    numberOfPlayers = math.min(numberOfPlayers or 25, _G.MAX_RAID_MEMBERS or 40);
 
     includeSelf = includeSelf ~= false;
     includeCurrentGroupMembers = includeCurrentGroupMembers ~= false;
 
+    if (not groupMembersOverridden) then
+        groupMembersFunction = GL.User.groupMembers;
+        groupMembersOverridden = true;
+    end
+
     if (includeSelf and not includeCurrentGroupMembers) then
-        numberOfPlayers = numberOfPlayers - 1;
         tinsert(Players, {
             name = GL.User.name,
             realm = GL.User.realm,
@@ -698,26 +752,53 @@ function Test:simulateGroup(numberOfPlayers, includeSelf, includeCurrentGroupMem
         });
     end
 
+    -- The real roster, not the one of a previous simulation
     if (includeCurrentGroupMembers) then
-        Players = GL.User:groupMembers();
+        Players = groupMembersFunction(GL.User);
     end
 
     local Names = GL:cloneTable(self.Names);
+    local TakenNames = {};
+    local nextName = function ()
+        if (not GL.isForever) then
+            return table.remove(Names, math.random(1, #Names));
+        end
 
+        -- Forever characters have a last name, a first name can be taken more than once
+        local name;
+        repeat
+            name = ("%s %s"):format(
+                self.ForeverFirstNames[math.random(1, #self.ForeverFirstNames)],
+                self.ForeverLastNames[math.random(1, #self.ForeverLastNames)]
+            );
+        until (not TakenNames[name]);
+
+        TakenNames[name] = true;
+        return name;
+    end;
+
+    local Classes = {};
+    for _, class in ipairs(self.Classes) do
+        if (not GL.isEra or class ~= "death knight") then
+            tinsert(Classes, class);
+        end
+    end
+
+    local Simulated = {};
+    SimulatedIdentities = {};
     for _ = 1, numberOfPlayers - #Players do
-        local nameIndex = math.random(1, #Names);
-        local name = Names[nameIndex];
-        local class = self.Classes[math.random(1, #self.Classes)];
+        local name = nextName();
+        local class = Classes[math.random(1, #Classes)];
 
-        tinsert(Players, {
+        local Player = {
             name = name,
-            realm = GL:getRealmFromName(name) or GL.User.realm,
+            realm = GL.User.realm,
             fqn = GL:addRealm(name, GL.User.realm),
             rank = 2,
             subgroup = 1,
             level = GL.User.level,
             class = strlower(class),
-            classFile = strupper(class),
+            classFile = strupper((class:gsub(" ", ""))),
             zone = "Development Land",
             online = true,
             isDead = false,
@@ -726,9 +807,16 @@ function Test:simulateGroup(numberOfPlayers, includeSelf, includeCurrentGroupMem
             isLeader = false,
             hasAssist = false,
             index = 1,
-        });
-        Names[nameIndex] = nil;
-        table.remove(Names, nameIndex);
+        };
+
+        tinsert(Players, Player);
+        tinsert(Simulated, Player);
+        SimulatedIdentities[GL.GargulMasterLoot.Mode.memberIdentity(Player)] = true;
+    end
+
+    for index, Player in ipairs(Players) do
+        Player.index = index;
+        Player.subgroup = math.ceil(index / 5);
     end
 
     local masterLooterIndex = math.random(1, #Players);
@@ -738,11 +826,9 @@ function Test:simulateGroup(numberOfPlayers, includeSelf, includeCurrentGroupMem
     Players[math.random(1, #Players)].hasAssist = true;
     Players[math.random(1, #Players)].hasAssist = true;
     Players[math.random(1, #Players)].hasAssist = true;
-    Players[math.random(1, #Players)].online = false;
 
-    if (not groupMembersOverridden) then
-        groupMembersFunction = GL.User.groupMembers;
-        groupMembersOverridden = true;
+    if (#Simulated > 1) then
+        Simulated[math.random(1, #Simulated)].online = false;
     end
 
     GL.User.groupMembers = function ()
@@ -751,6 +837,11 @@ function Test:simulateGroup(numberOfPlayers, includeSelf, includeCurrentGroupMem
 
     -- Make sure the group member names cache is cleared as well
     GL.User.groupMemberNamesCachedAt = -1;
+
+    syncSimulatedGargulMasterLoot();
+    GL:interval(1, SIMULATED_GML_TIMER_ID, syncSimulatedGargulMasterLoot);
+
+    GL:success(("Simulating a group of %d players"):format(#Players));
 end
 
 --[[ Stop group simulation
@@ -761,8 +852,137 @@ function Test:stopGroupSimulation()
         return;
     end
 
+    GL:cancelTimer(SIMULATED_GML_TIMER_ID);
     GL.User.groupMembers = groupMembersFunction;
     groupMembersOverridden = false;
+    SimulatedIdentities = {};
+    GL.User.groupMemberNamesCachedAt = -1;
+
+    -- Drop the simulated players from Gargul Master Loot
+    local Mode = GL.GargulMasterLoot.Mode;
+    local Members = (Mode.Check and Mode.Check.Members) or (Mode:isMasterLooter() and Mode.Members);
+    if (Members) then
+        Mode:syncMembers(Members);
+        GL.GargulMasterLoot.Monitor:assignmentsChanged();
+    end
+end
+
+--[[ Show the Gargul Master Loot assign window solo, with a fake roll and simulated players. Nothing is actually assigned.
+/script _G.Gargul.Test:previewGargulMasterLootAssign(25)
+/script _G.Gargul.Test:stopGargulMasterLootAssignPreview()
+]]
+local GML_PREVIEW_TIMER_ID = "Test.previewGargulMasterLootAssign";
+local GML_PREVIEW_ROLL_KEY = "Test.preview";
+local GMLPreview = nil;
+
+---@param numberOfPlayers? number
+---@param seconds? number
+---@param itemID? number
+---@return nil
+function Test:previewGargulMasterLootAssign(numberOfPlayers, seconds, itemID)
+    local Mode = GL.GargulMasterLoot.Mode;
+    local Monitor = GL.GargulMasterLoot.Monitor;
+
+    if (Mode:isActive() or Mode.Check) then
+        GL:warning("Stop Gargul Master Loot first, the preview fakes its players");
+        return;
+    end
+
+    if (GMLPreview) then
+        self:stopGargulMasterLootAssignPreview();
+    end
+
+    numberOfPlayers = numberOfPlayers or 25;
+    seconds = seconds or 60;
+    itemID = itemID or 19019;
+
+    GL:onItemLoadDo(itemID, function (Details)
+        if (not Details or not Details.link) then
+            GL:warning(("Item %s couldn't be loaded"):format(tostring(itemID)));
+            return;
+        end
+
+        local startedSimulation = not groupMembersOverridden;
+        if (startedSimulation) then
+            self:simulateGroup(numberOfPlayers);
+        end
+
+        local Members, Received = {}, {};
+        local selfIdentity = Mode.identity(GL.User.name);
+        for _, Member in pairs(GL.User:groupMembers()) do
+            local id = Mode.memberIdentity(Member);
+
+            if (id ~= selfIdentity and Member.online) then
+                Members[id] = { name = Member.name, fqn = Member.fqn, status = "accepted", online = true, };
+                Received[id] = { bagSpace = math.random(10) > 1, };
+            end
+        end
+
+        local now = GetTime();
+        local Roll = {
+            key = GML_PREVIEW_ROLL_KEY,
+            rollID = 0,
+            itemID = itemID,
+            itemLink = Details.link,
+            startedAt = now,
+            seconds = seconds,
+            deadline = now + seconds,
+            action = GL.Data.Constants.GargulMasterLoot.ItemActions.ASSIGN,
+            actionKnown = true,
+            Received = Received,
+        };
+
+        GMLPreview = {
+            Members = Mode.Members,
+            assign = Monitor.assign,
+            startedSimulation = startedSimulation,
+        };
+
+        Mode.Members = Members;
+        Monitor.OpenRolls[Roll.key] = Roll;
+
+        Monitor.assign = function (Self, AssignedRoll, id, ...)
+            if (AssignedRoll ~= Roll) then
+                return GMLPreview.assign(Self, AssignedRoll, id, ...);
+            end
+
+            local Entry = Members[id];
+            GL:success(("Preview: %s would go to %s"):format(Roll.itemLink, Entry and (Entry.fqn or Entry.name) or GL.User.name));
+            self:stopGargulMasterLootAssignPreview();
+
+            return true;
+        end;
+
+        GL:after(seconds, GML_PREVIEW_TIMER_ID, function ()
+            GL:message(("Preview: time's up, you'd keep %s"):format(Roll.itemLink));
+            self:stopGargulMasterLootAssignPreview();
+        end);
+
+        GL.Interface.GargulMasterLoot.Assign:open();
+    end);
+end
+
+---@return nil
+function Test:stopGargulMasterLootAssignPreview()
+    if (not GMLPreview) then
+        GL:message("No Gargul Master Loot assign preview is running");
+        return;
+    end
+
+    local Monitor = GL.GargulMasterLoot.Monitor;
+    local Preview = GMLPreview;
+    GMLPreview = nil;
+
+    GL:cancelTimer(GML_PREVIEW_TIMER_ID);
+    Monitor.OpenRolls[GML_PREVIEW_ROLL_KEY] = nil;
+    Monitor.assign = Preview.assign;
+    GL.GargulMasterLoot.Mode.Members = Preview.Members;
+
+    if (Preview.startedSimulation) then
+        self:stopGroupSimulation();
+    end
+
+    GL.Interface.GargulMasterLoot.Assign:refresh();
 end
 
 --[[ Test the libcustomglow implementation
@@ -1123,11 +1343,11 @@ function Test.ItemLinks:chatLimit(maxLinks)
         local message = ("#%s %s [END]"):format(links, table.concat(Links, " "));
         delay = delay + 1.5;
 
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(delay, nil, function ()
             GL:xd(("[chatLimit] #%s: %s links, %s bytes"):format(links, links, strlen(message)));
 
             SendChatMessage(message, chatType);
-        end, delay);
+        end);
     end
 end
 
@@ -1194,7 +1414,7 @@ function Test.ItemLinks:chatLimitCause()
     for _, Case in ipairs(Cases) do
         delay = delay + 1.5;
 
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(delay, nil, function ()
             GL:xd(("[chatLimitCause] #%s: %s links, %s visible, %s bytes"):format(
                 Case.label,
                 Case.links,
@@ -1203,7 +1423,7 @@ function Test.ItemLinks:chatLimitCause()
             ));
 
             SendChatMessage(Case.message, chatType);
-        end, delay);
+        end);
     end
 end
 
@@ -1271,7 +1491,7 @@ function Test:gdkpTestFixture()
     for itemID in pairs(GL.Data.NormalModeHardModeLinks or {}) do
         checked = checked + 1;
         if (checked > 2000) then break; end
-        local _, itemLink = GetItemInfo(itemID);
+        local _, itemLink = GL.GetItemInfo(itemID);
         if (itemLink) then
             table.insert(Items, { id = itemID, link = itemLink, });
             if (#Items >= 120) then break; end
@@ -1283,7 +1503,7 @@ function Test:gdkpTestFixture()
         for itemIDStr in pairs(GL.Data.ItemLinks or {}) do
             local itemID = tonumber(itemIDStr);
             if (itemID) then
-                local _, itemLink = GetItemInfo(itemID);
+                local _, itemLink = GL.GetItemInfo(itemID);
                 if (itemLink) then
                     table.insert(Items, { id = itemID, link = itemLink, });
                     if (#Items >= 120) then break; end
@@ -1298,7 +1518,7 @@ function Test:gdkpTestFixture()
     end
 
     Session.Auctions = Session.Auctions or {};
-    local now = GetServerTime();
+    local now = GL.GetServerTime();
     local createdByClass = GL.User.class or "WARRIOR";
     local createdByRace = GL.User.race or "Human";
     local createdByGuild = (GL.User.Guild and GL.User.Guild.name) or "";

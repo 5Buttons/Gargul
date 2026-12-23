@@ -245,7 +245,7 @@ function Auctioneer:build()
     MinLabel:SetPoint("TOPRIGHT", IncLabel, "TOPLEFT", -20, 0);
 
     --[[ SCROLLFRAME BOILERPLATE ]]
-    ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
+    ScrollFrame = GL.createScrollFrame(Window)
     ScrollFrame:SetPoint("TOP", SelectAll, "BOTTOM", 0, -10);
     ScrollFrame:SetPoint("BOTTOM", Window, "BOTTOM", 0, 100);
     ScrollFrame:SetPoint("LEFT", Window, "LEFT", 16, 0);
@@ -322,7 +322,7 @@ function Auctioneer:build()
             end
 
             --[[ BOE ]]
-            if (GL:inTable({ Enum.ItemBind.OnEquip, Enum.ItemBind.Quest }, Details.bindType)) then
+            if (GL:inTable({ GL.Enum.ItemBind.OnEquip, GL.Enum.ItemBind.Quest }, Details.bindType)) then
                 ---@type FontString
                 local BOE = Interface:createFontString(Icon, L["BOE"]);
                 BOE:SetPoint("TOPLEFT", Icon, "TOPLEFT", -3, 3);

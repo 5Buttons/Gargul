@@ -50,10 +50,6 @@ function Session:_init()
     GDKPAuction = GDKP.Auction;
     self._initialized = true;
 
-    if (not GL.GDKPIsAllowed) then
-        return;
-    end
-
     -- Make sure trades involving gold are logged
     Events:register("GDKPSessionTradeCompletedListener", "GL.TRADE_COMPLETED", function (_, Details)
         self:registerGoldTrade(Details);
@@ -108,7 +104,7 @@ function Session:_init()
     -- Make sure the user is made aware that a GDKP session is still active
     local Instance = self:getActive();
     if (Instance and not Instance.lockedAt) then
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(5, nil, function ()
             if (not self:userIsAllowedToBroadcast()) then
                 return;
             end
@@ -117,7 +113,7 @@ function Session:_init()
                 message = ("|c00BE3333%s|r"):format(L["GDKP Active!"]),
                 onClick = function () GL.Interface.GDKP.Overview:open(); end,
             });
-        end, 5);
+        end);
     end
 end
 
@@ -174,7 +170,7 @@ function Session:copperOwedToPlayer(player, sessionID)
     local playerGUID = GDKP:playerGUID(player);
 
     -- You can't owe yourself anything
-    if (GL:iEquals(playerGUID, GL.User.fqn)) then
+    if (GL:playerNamesMatch(playerGUID, GL.User.fqn)) then
         return 0;
     end
 
@@ -462,7 +458,7 @@ function Session:deleteGoldTrade(sessionID, playerGUID, checksum)
         return false;
     end
 
-    GL:tableSet(Instance, ("GoldLedger.%s.%s.deletedAt"):format(playerGUID, checksum), GetServerTime());
+    GL:tableSet(Instance, ("GoldLedger.%s.%s.deletedAt"):format(playerGUID, checksum), GL.GetServerTime());
     Events:fire("GL.GDKP_GOLD_TRADE_DELETED", sessionID, playerGUID, Trade.given, Trade.received);
 
     return self:store(Instance);
@@ -520,7 +516,7 @@ function Session:addGoldTrade(sessionID, playerGUID, given, received)
         return false;
     end
 
-    local now = GetServerTime();
+    local now = GL.GetServerTime();
     local checksum = GL:stringHash{ Constants.GDKP.tradeIdentifier, given, received, playerGUID, now };
     GL:tableSet(Instance, ("GoldLedger.%s.%s"):format(playerGUID, checksum), {
         createdAt = now,
@@ -558,7 +554,7 @@ function Session:registerGoldTrade(Details)
     end
 
     local playerGUID = GDKP:playerGUID(Details.partner);
-    local now = GetServerTime();
+    local now = GL.GetServerTime();
     local checksum = GL:stringHash{ Constants.GDKP.tradeIdentifier, myGold, theirGold, playerGUID, now };
     GL:tableSet(Instance, ("GoldLedger.%s.%s"):format(playerGUID, checksum), {
         createdAt = now,
@@ -590,7 +586,7 @@ function Session:registerGoldMail(player, copper)
     end
 
     local playerGUID = GDKP:playerGUID(player);
-    local now = GetServerTime();
+    local now = GL.GetServerTime();
     local checksum = GL:stringHash{ Constants.GDKP.tradeIdentifier, copper, 0, playerGUID, now };
     GL:tableSet(Instance, ("GoldLedger.%s.%s"):format(playerGUID, checksum), {
         createdAt = now,
@@ -785,7 +781,7 @@ function Session:create(title, managementCut, sessionType)
 
     local Instance = {
         title = GL:capitalize(strsub(title, 0, 30)),
-        createdAt = GetServerTime(),
+        createdAt = GL.GetServerTime(),
         managementCut = managementCut,
         type = sessionType,
         Auctions = {},
@@ -859,7 +855,7 @@ function Session:lock(sessionID)
         return false;
     end
 
-    Instance.lockedAt = GetServerTime();
+    Instance.lockedAt = GL.GetServerTime();
     self:store(Instance);
 
     Events:fire("GL.GDKP_SESSION_LOCKED", Instance);
@@ -916,7 +912,7 @@ function Session:delete(sessionID)
 
     -- There are auctions, mark the Session as deleted but keep it for 24h still
     else
-        DB:set("GDKP.Ledger." .. sessionID .. ".deletedAt", GetServerTime());
+        DB:set("GDKP.Ledger." .. sessionID .. ".deletedAt", GL.GetServerTime());
     end
 
     Events:fire("GL.GDKP_SESSION_CHANGED", Instance);
@@ -1096,3 +1092,5 @@ function Session:announceRestoredGoldTrade(sessionID, playerGUID, given, receive
         GL:sendChatMessage((L.CHAT["I restored a gold trade in which I received %s from %s"]):format(GL:copperToMoney(received), playerName), "GROUP");
     end
 end
+
+GL:registerForInit(Session);

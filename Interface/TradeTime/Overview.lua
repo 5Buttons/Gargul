@@ -159,7 +159,10 @@ function Overview:startColorTicker()
         for itemGUID, Row in pairs(self.ItemRows) do
             local CountDownBar = Row.CountDownBar;
             if (CountDownBar and CountDownBar.running) then
-                if (CountDownBar.remaining and CountDownBar.remaining > MAXIMUM_TRADE_TIME_LEFT) then
+                if (not Row.Details.isBoE
+                    and CountDownBar.remaining
+                    and CountDownBar.remaining > MAXIMUM_TRADE_TIME_LEFT
+                ) then
                     table.insert(toRelease, itemGUID);
                 else
                     self:updateBarColor(Row);
@@ -197,7 +200,7 @@ function Overview:build()
 
     -- Position move / minimize buttons
     Window.MoveButton:SetPoint("TOPRIGHT", Window, "TOPRIGHT", -22, 0);
-    Window.Minimize:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 4, 4);
+    Interface:anchorMinMaxButton(Window.Minimize, Window, true, 4, 4);
 
     -- Position the Resize button
     Window.Resize:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -3, 2);
@@ -213,7 +216,7 @@ function Overview:build()
     end);
 
     local WindowBackgroundTexture = Window:CreateTexture(nil,"BACKGROUND");
-    WindowBackgroundTexture:SetColorTexture(0, 0, 0, .6);
+    WindowBackgroundTexture:SetTexture(0, 0, 0, .6);
     WindowBackgroundTexture:SetAllPoints(Window)
     Window.texture = WindowBackgroundTexture;
     GL.Interface:set(self, "Window", Window);
@@ -229,7 +232,7 @@ function Overview:build()
     -- Keep switching the text in the header from how to roll to how to award
     if (not self.HeaderSwitchTimer) then
         GL:debug("Schedule new TimeLeft.HeaderSwitchTimer");
-        self.HeaderSwitchTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+        self.HeaderSwitchTimer = GL:interval(10, "TradeTime.Overview.HeaderSwitchTimer", function ()
             GL:debug("Run TimeLeft.HeaderSwitchTimer");
 
             if (Title.headerTextType == "howToRoll") then
@@ -244,10 +247,10 @@ function Overview:build()
             if (not Window:IsVisible()) then
                 GL:debug("Cancel TimeLeft.HeaderSwitchTimer");
 
-                GL.Ace:CancelTimer(self.HeaderSwitchTimer);
+                GL:cancelTimer(self.HeaderSwitchTimer);
                 self.HeaderSwitchTimer = nil;
             end
-        end, 10);
+        end);
     end
 
     --[[ ADD THE SETTINGS MENU IN THE TOP LEFT OF THE WINDOW ]]
@@ -353,13 +356,13 @@ function Overview:build()
 
         ---@type Texture
         local NormalTexture = HideButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/eye");
+        NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\eye");
         NormalTexture:SetAllPoints(HideButton);
         HideButton:SetNormalTexture(NormalTexture);
 
         ---@type Texture
         local HighlightTexture = HideButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/bag");
+        HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\bag");
         NormalTexture:SetAllPoints(HideButton);
         HideButton:SetHighlightTexture(HighlightTexture);
 
@@ -411,6 +414,13 @@ function Overview:refreshNow()
     ---@type Frame
     local Window = _G[self.windowName] or self:build();
 
+    -- Raid BoEs remember being hidden across reloads
+    for itemGUID, Details in pairs(State) do
+        if (Details.hidden) then
+            self.HiddenItems[itemGUID] = true;
+        end
+    end
+
     -- This item no longer has a trade time remaining
     -- or the player opted to not show the item on the list
     for itemGUID, Row in pairs(self.ItemRows or {}) do
@@ -429,8 +439,8 @@ function Overview:refreshNow()
         local AwardDetails = DB:get("RecentlyAwardedItems." .. Details.itemGUID);
         local disenchanted = AwardDetails and AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier;
         local awarded = not disenchanted and not not AwardDetails;
-        local awardedToSelf = awarded and not disenchanted and GL:iEquals(AwardDetails.awardedTo, GL.User.fqn);
-        local itemIsTooNew = Details.secondsRemaining > MAXIMUM_TRADE_TIME_LEFT;
+        local awardedToSelf = awarded and not disenchanted and GL:playerNamesMatch(AwardDetails.awardedTo, GL.User.fqn);
+        local itemIsTooNew = not Details.isBoE and self:secondsRemaining(Details) > MAXIMUM_TRADE_TIME_LEFT;
 
         local shouldHide = itemIsTooNew
             or (awarded and HIDE_AWARDED)
@@ -544,6 +554,19 @@ function Overview:barsEnabled()
     );
 end
 
+--- The trade state is only rebuilt when our bags change, so account for the time that passed since
+---
+---@param Details table
+---@return number
+function Overview:secondsRemaining(Details)
+    return Details.secondsRemaining - (GL.GetServerTime() - (tonumber(Details.measuredAt) or GL.GetServerTime()));
+end
+
+---@return number
+function Overview:raidBoEDuration()
+    return (tonumber(Settings:get("LootTradeTimers.raidBoEDuration")) or 180) * 60;
+end
+
 ---@param Details table
 ---@param ActionButtons Frame
 ---@return Frame
@@ -555,17 +578,18 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
     ItemRow:SetPoint("RIGHT", Window, "RIGHT", 0, 0);
 
     local CountDownBar = CandyBar:New(
-        "Interface/AddOns/Gargul/Assets/Textures/timer-bar",
+        "Interface\\AddOns\\Gargul\\Assets\\Textures\\timer-bar",
         240,
         ROW_HEIGHT
     );
     CountDownBar:Set("type", "TRADE_TIME_LEFT");
     CountDownBar:Set("itemGUID", Details.itemGUID);
+    CountDownBar:Set("owner", ItemRow);
     CountDownBar:SetParent(ItemRow);
-    CountDownBar:SetDuration(Details.secondsRemaining);
+    CountDownBar:SetDuration(math.max(1, self:secondsRemaining(Details)));
     CountDownBar:SetColor(0, 1, 0, .3); -- Reset color to green
     CountDownBar.candyBarLabel:SetFont(FONT, GL:rem(1.2), "OUTLINE");
-    CountDownBar:SetLabel(" " .. Details.itemLink);
+    CountDownBar:SetLabel(" " .. (Details.isBoE and (L["[BoE] %s"]):format(Details.itemLink) or Details.itemLink));
     CountDownBar:SetAllPoints(ItemRow);
     CountDownBar:SetTimeVisibility(false);
 
@@ -595,10 +619,10 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
 
         if (AwardDetails) then
             if (AwardDetails.awardedTo == GL.Exporter.disenchantedItemIdentifier) then
-                newIcon = "Interface/AddOns/Gargul/Assets/Icons/disenchant";
+                newIcon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\disenchant";
                 ItemRow.awarded = true;
             else
-                newIcon = "Interface/AddOns/Gargul/Assets/Icons/trophy";
+                newIcon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\trophy";
                 ItemRow.disenchanted = true;
             end
         end
@@ -641,6 +665,10 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
                 return;
             end
 
+            if (Details.isBoE) then
+                TradeTime:hideRaidBoE(Details.itemGUID);
+            end
+
             self:hideItemRow(Details.itemGUID);
             ActionButtons:Hide();
         end);
@@ -665,7 +693,8 @@ function Overview:buildItemRow(Details, Window, ActionButtons)
         end
     end);
 
-    CountDownBar:Start(7200); -- Default trade duration is two hours
+    -- Default trade duration is two hours
+    CountDownBar:Start(Details.isBoE and self:raidBoEDuration() or 7200);
     ItemRow.CountDownBar = CountDownBar;
 
     self:updateBarColor(ItemRow);
@@ -734,6 +763,8 @@ function Overview:updateBarColor(Row)
         colorKey = "wish";
     elseif (Row.awarded or Row.disenchanted) then
         colorKey = "awarded";
+    elseif (Row.Details and Row.Details.isBoE) then
+        colorKey = "boe";
     else
         local percentageLeft = (CountDownBar.remaining / 7200) * 100;
         if (percentageLeft >= 60) then
@@ -761,6 +792,8 @@ function Overview:updateBarColor(Row)
         CountDownBar:SetColor(1, 1, 1, 1);
     elseif (colorKey == "awarded") then
         CountDownBar:SetColor(0, 0, 0, .6);
+    elseif (colorKey == "boe") then
+        CountDownBar:SetColor(0, .44, .87, .3);
     elseif (colorKey == "green") then
         CountDownBar:SetColor(0, 1, 0, .3);
     elseif (colorKey == "yellow") then
@@ -779,18 +812,16 @@ function Overview:releaseItemRow(ItemRow)
         return;
     end
 
+    -- Stopped bars get recycled, so only stop it if it's still running and still ours
     local CountDownBar = ItemRow.CountDownBar;
     if (type(CountDownBar) == "table"
-        and CountDownBar.Get
-        and CountDownBar:Get("type") == "TRADE_TIME_LEFT"
+        and CountDownBar.running
+        and CountDownBar:Get("owner") == ItemRow
         and not CountDownBar:Get("stopping")
     ) then
         CountDownBar:SetParent(UIParent);
         CountDownBar:Set("stopping", true);
-
-        if (CountDownBar.running) then
-            CountDownBar:Stop();
-        end
+        CountDownBar:Stop();
     end
 
     Interface:release(ItemRow);

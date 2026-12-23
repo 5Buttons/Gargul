@@ -80,7 +80,7 @@ function MinimapButton:_init()
     local GLDataBroker = LibDataBroker:NewDataObject("Gargul", {
         type = "data source",
         text = L["Gargul"],
-        icon = "Interface/AddOns/Gargul/Assets/Buttons/minimap",
+        icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\minimap",
         OnClick = function (_, mouseButtonPressed)
             local ButtonActions = GL.Settings:get("MinimapButton.Actions");
             local clickCombination = GL.Events:getClickCombination(mouseButtonPressed);
@@ -109,9 +109,9 @@ function MinimapButton:_init()
 
     MinimapButton:Register("Gargul", GLDataBroker,  GL.DB.MinimapButton);
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.4, nil, function ()
         self:drawOrHide();
-    end, .4);
+    end);
 end
 
 ---@type void

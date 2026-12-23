@@ -25,7 +25,7 @@ function UI:createSettingsButton(ParentFrame, settingsSection, width, height, om
     -- Create the cogwheel that links to the announcement settings
     local Cogwheel = CreateFrame("Button", "SettingsButton" .. GL:uuid(), ParentFrame, Frame);
     Cogwheel:Show();
-    Cogwheel:SetClipsChildren(true);
+    GL.setClipsChildren(Cogwheel, true);
     Cogwheel:SetSize(width, height);
 
     if (not omitPosition) then
@@ -111,13 +111,13 @@ function UI:createShareButton(Parent, Details)
     end
 
     local HighlightTexture = ShareButton:CreateTexture();
-    HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/share-highlighted");
+    HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\share-highlighted");
     HighlightTexture:SetPoint("CENTER", ShareButton, "CENTER", 0, 0);
     HighlightTexture:SetSize(width, height);
 
-    ShareButton:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/share");
+    ShareButton:SetNormalTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\share");
     ShareButton:SetHighlightTexture(HighlightTexture);
-    ShareButton:SetDisabledTexture("Interface/AddOns/Gargul/Assets/Buttons/share-disabled");
+    ShareButton:SetDisabledTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\share-disabled");
 
     -- Show the tooltip on hover
     ShareButton:SetScript("OnEnter", function ()
@@ -177,9 +177,9 @@ function UI:createSettingCheckbox(ParentFrame, label, description, onClick)
         onClick(self, checked and true or false)
 
         if checked then
-            PlaySound(856) -- SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
+            GL.PlaySound(856) -- SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON
         else
-            PlaySound(857) -- SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF
+            GL.PlaySound(857) -- SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF
         end
     end)
 

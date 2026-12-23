@@ -1,8 +1,9 @@
 local L = Gargul_L;
-local LibDD = LibStub:GetLibrary("LibUIDropDownMenu-4.0");
 
 ---@type GL
 local _, GL = ...;
+
+local LibDD = GL.LibDD;
 
 ---@class Interface
 GL.Interface = GL.Interface or {
@@ -81,7 +82,7 @@ local MENU_DIVIDER = {
     isUninteractable  = true,
     notCheckable      = true,
     iconOnly          = true,
-    icon              = "Interface/Common/UI-TooltipDivider-Transparent",
+    icon              = not GL.isLegacy and "Interface/Common/UI-TooltipDivider-Transparent" or nil,
     tCoordLeft        = 0,
     tCoordRight       = 1,
     tCoordTop         = 0,
@@ -137,8 +138,8 @@ function Interface:dynamicPanelButton(Parent, text, template)
         end
 
         Text:SetText(...);
-        local textWidth = Text:GetUnboundedStringWidth();
-        Button:SetSize((Text:GetUnboundedStringWidth() + math.max(minOffset, textWidth * .44)) * scale, 21 * scale);
+        local textWidth = GL.unboundedStringWidth(Text);
+        Button:SetSize((GL.unboundedStringWidth(Text) + math.max(minOffset, textWidth * .44)) * scale, 21 * scale);
     end
 
     Button:SetText(text or "");
@@ -318,7 +319,7 @@ function Interface:textArea(Parent, name, width, height)
     height = Parent.height;
     Parent = Parent.Parent;
 
-    local ScrollFrame = CreateFrame("ScrollFrame", nil, Parent, "UIPanelScrollFrameTemplate")
+    local ScrollFrame = GL.createScrollFrame(Parent)
     ScrollFrame:SetPoint("LEFT", Parent, "LEFT", 30, 0);
     ScrollFrame:SetPoint("RIGHT", Parent, "RIGHT", -60, 0);
 
@@ -328,7 +329,7 @@ function Interface:textArea(Parent, name, width, height)
         ScrollFrame:SetWidth(height or 200);
     end
 
-    local Background = CreateFrame("Frame", nil, Parent, "BackdropTemplate");
+    local Background = CreateFrame("Frame", nil, Parent, GL.BackdropTemplate);
     Background:SetBackdrop({
         bgFile = "Interface/Tooltips/UI-Tooltip-Background",
         edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
@@ -432,14 +433,14 @@ function Interface:addMoveButton(Element)
     Move:SetSize(15, 15);
 
     Move.normalTexture = Move:CreateTexture(nil, "BACKGROUND");
-    Move.normalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-move-up");
+    Move.normalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-move-up");
     Move.normalTexture:SetTexCoord(0.21875, 0.75, 0.234375, 0.765625);
     Move.normalTexture:SetPoint("TOPRIGHT", Move, "TOPRIGHT", 0, -3);
     Move.normalTexture:SetSize(15, 15);
     Move:SetNormalTexture(Move.normalTexture);
 
     Move.pushedTexture = Move:CreateTexture(nil, "BACKGROUND");
-    Move.pushedTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-move-down");
+    Move.pushedTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-move-down");
     Move.pushedTexture:SetTexCoord(0.21875, 0.75, 0.234375, 0.765625);
     Move.pushedTexture:SetPoint("TOPRIGHT", Move, "TOPRIGHT", 0, -3);
     Move.pushedTexture:SetSize(15, 15);
@@ -484,13 +485,13 @@ function Interface:addOptionsButton(Element)
     Element.OptionsButton = Options;
 
     Options.normalTexture = Options:CreateTexture(nil, "BACKGROUND");
-    Options.normalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-up");
+    Options.normalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-cogwheel-up");
     Options.normalTexture:SetTexCoord(0.21875, 0.75, 0.234375, 0.765625);
     Options.normalTexture:SetAllPoints(Options);
     Options:SetNormalTexture(Options.normalTexture);
 
     Options.pushedTexture = Options:CreateTexture(nil, "BACKGROUND");
-    Options.pushedTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/panel-cogwheel-down");
+    Options.pushedTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\panel-cogwheel-down");
     Options.pushedTexture:SetTexCoord(0.21875, 0.75, 0.234375, 0.765625);
     Options.pushedTexture:SetAllPoints(Options);
     Options:SetPushedTexture(Options.pushedTexture);
@@ -510,14 +511,9 @@ end
 function Interface:addCloseButton(Element)
     ---@type Button
     local Close = CreateFrame("Button", Element:GetName() .. ".Close", Element, "UIPanelCloseButton");
-    Close:SetSize(30, 30);
 
-    if (GL.isRetail) then
-        Close:SetScale(.6);
-        Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 2, -2);
-    else
-        Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 8, 5);
-    end
+    Close:SetSize(30, 30);
+    Close:SetPoint("TOPRIGHT", Element, "TOPRIGHT", 8, 5);
 
     self:addTooltip(Close, L["Close"]);
 
@@ -529,6 +525,22 @@ function Interface:addCloseButton(Element)
     Element.CloseButton = Close;
 end
 
+---@param MinMax Frame A MaximizeMinimizeButtonFrameTemplate frame
+---@param Element Frame
+---@param inCorner boolean|nil Take the close button's spot instead of sitting left of it
+---@param classicX number|nil Override the corner x offset on clients with padded art
+---@param classicY number|nil Override the corner y offset on clients with padded art
+---@return nil
+function Interface:anchorMinMaxButton(MinMax, Element, inCorner, classicX, classicY)
+    if (inCorner) then
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", classicX or 8, classicY or 4);
+    else
+        MinMax:SetSize(29, 29);
+        MinMax:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
+    end
+end
+
 ---@param Element Frame
 ---@param title string|nil
 ---@return nil
@@ -536,11 +548,11 @@ function Interface:addMinimizeButton(Element, title)
     local minimizedName = Element:GetName() .. ".Minimized";
 
     ---@type Frame
-    local MinimizedWindow = CreateFrame("Frame", minimizedName, UIParent, "BackdropTemplate");
+    local MinimizedWindow = CreateFrame("Frame", minimizedName, UIParent, GL.BackdropTemplate);
     MinimizedWindow:SetMovable(true);
     MinimizedWindow:SetClampedToScreen(true);
     MinimizedWindow:SetSize(200, 50);
-    MinimizedWindow:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+    MinimizedWindow:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
     MinimizedWindow:SetFrameStrata("FULLSCREEN_DIALOG");
     MinimizedWindow:SetFrameLevel(100);
     MinimizedWindow:EnableMouse(true);
@@ -572,7 +584,7 @@ function Interface:addMinimizeButton(Element, title)
     self:addResizer(MinimizedWindow);
 
     ---@type Button
-    local Minimize = CreateFrame("Button", Element:GetName() .. ".Minimize", Element, "MaximizeMinimizeButtonFrameTemplate");
+    local Minimize = GL.createMaximizeMinimizeButton(Element:GetName() .. ".Minimize", Element);
     Minimize:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
     Minimize:SetSize(29, 29);
     self:addTooltip(Minimize.MinimizeButton, L["Minimize"]);
@@ -606,7 +618,7 @@ function Interface:addMinimizeButton(Element, title)
 
     --[[ POSITION ACTION BUTTONS ]]
     MinimizedWindow.MoveButton:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", -18, 0);
-    MinimizedWindow.Maximize:SetPoint("TOPRIGHT", MinimizedWindow, "TOPRIGHT", 8, 4);
+    self:anchorMinMaxButton(MinimizedWindow.Maximize, MinimizedWindow, true);
 
     self:restorePosition(MinimizedWindow);
     self:restoreDimensions(MinimizedWindow);
@@ -619,7 +631,7 @@ end
 ---@return nil
 function Interface:addMaximizeButton(Element, Opens)
     ---@type Frame
-    local Maximize = CreateFrame("Button", Element:GetName() .. ".Maximize", Element, "MaximizeMinimizeButtonFrameTemplate");
+    local Maximize = GL.createMaximizeMinimizeButton(Element:GetName() .. ".Maximize", Element);
     Maximize:SetPoint("TOPRIGHT", Element, "TOPRIGHT", -13, 4);
     Maximize:SetSize(29, 29);
     self:addTooltip(Maximize.MaximizeButton, L["Maximize"]);
@@ -736,13 +748,13 @@ function Interface:createWindow(
     name = name.name;
 
     if (not name) then
-        return GL:error("Gargul windows require a unique and descriptive name!");
+        return GL:error(L["Gargul windows require a unique and descriptive name!"]);
     end
 
     closeWithEscape = closeWithEscape ~= false;
 
     ---@type Frame
-    local Window = CreateFrame("Frame", name, Parent, template == false and Frame or "BackdropTemplate");
+    local Window = CreateFrame("Frame", name, Parent, template == false and Frame or GL.BackdropTemplate);
     Window:SetSize(width or 200, height or 200);
 
     if (not predefinedParent) then
@@ -750,7 +762,7 @@ function Interface:createWindow(
     end
 
     if (template ~= false) then
-        Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+        Window:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
     end
 
     Window:SetClampedToScreen(true);
@@ -846,7 +858,7 @@ function Interface:createWindow(
     end
 
     if (Window.Minimize and hideCloseButton) then
-        Window.Minimize:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 8, 4);
+        self:anchorMinMaxButton(Window.Minimize, Window, true);
     end
 
     _G[name] = Window;
@@ -897,9 +909,10 @@ function Interface:createCheckbox(Parent, name, checked, label, tooltip, callbac
         Label:SetPoint("LEFT", Checkbox, "RIGHT", 4, 0);
 
         -- Not available in Era at time of writing
-        if (Label.EnableMouse) then
-            Label:EnableMouse(true);
-            Label:HookScript("OnMouseDown", Checkbox.toggle);
+        local LabelMouseTarget = GL.mouseRegionFor(Label);
+        if (LabelMouseTarget.EnableMouse) then
+            LabelMouseTarget:EnableMouse(true);
+            LabelMouseTarget:HookScript("OnMouseDown", Checkbox.toggle);
         end
         Checkbox.Label = Label;
 
@@ -954,12 +967,12 @@ function Interface:createSlider(Parent, name, min, max, step, value, callback, w
     };
 
     ---@type Slider
-    local Slider = CreateFrame("Slider", name, Parent, "BackdropTemplate");
+    local Slider = CreateFrame("Slider", name, Parent, GL.BackdropTemplate);
     Slider:SetSize(width, height);
     Slider:SetHitRectInsets(0, 0, -10, 0);
     Slider:SetOrientation("HORIZONTAL");
     Slider:SetMinMaxValues(min, max);
-    Slider:SetObeyStepOnDrag(true);
+    if (not GL.isLegacy) then Slider:SetObeyStepOnDrag(true); end
     Slider:SetValue(1);
     Slider:SetValueStep(step);
     Slider:SetBackdrop(SliderBackdrop)
@@ -974,7 +987,7 @@ function Interface:createSlider(Parent, name, min, max, step, value, callback, w
     HighText:SetPoint("TOPRIGHT", Slider, "BOTTOMRIGHT", -2, 3);
 
     ---@type EditBox
-    local Input = CreateFrame("EditBox", nil, Slider, "BackdropTemplate")
+    local Input = CreateFrame("EditBox", nil, Slider, GL.BackdropTemplate)
     Input:SetAutoFocus(false);
     Input:SetPoint("TOP", Slider, "BOTTOM");
     Input:SetHeight(14);
@@ -1001,7 +1014,7 @@ function Interface:createSlider(Parent, name, min, max, step, value, callback, w
             return;
         end
 
-        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON);
+        PlaySound(GL.SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON);
         Slider:SetValue(value);
     end);
     Slider.Input = Input;
@@ -1148,7 +1161,7 @@ function Interface:createDropdown(Parent, name, value, Options, sorter, callback
 
     Parent = Parent.Parent;
 
-    local Dropdown = CreateFrame("Frame", name, Parent, "UIDropDownMenuTemplate");
+    local Dropdown = LibDD:Create_UIDropDownMenu(name, Parent);
     Dropdown.value = value;
     Dropdown.Options = Options;
 
@@ -1276,10 +1289,10 @@ function Interface:openScaler(Parent)
     Scaler.Slider.Input:SetText(currentStep);
 
     -- Guarantee that the scaler window is on the foreground
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.1, nil, function ()
         Scaler:SetFrameLevel(Parent:GetFrameLevel() + 100);
         Scaler:Show();
-    end, .1);
+    end);
 
     _G[self.scalerName] = Scaler;
 
@@ -1410,24 +1423,91 @@ function Interface:addItemTooltipToCursor(Owner, itemLink)
         return;
     end
 
-    local Target = Owner.frame and Owner.frame or Owner;
+    self:attachTooltip(Owner, Owner.frame and Owner.frame or Owner, {
+        Lines = itemLink,
+        isItemLink = true,
+        anchor = "CURSOR",
+    });
+end
+
+---@param Target Frame
+local function showTooltip(Target)
+    local Tooltip = Target._gargulTooltip;
+
+    if (not Tooltip
+        or (Target.GetEffectiveAlpha and Target:GetEffectiveAlpha() == 0)
+    ) then
+        return;
+    end
+
+    local Lines = Tooltip.Lines;
+    GameTooltip:SetOwner(Target, "ANCHOR_" .. Tooltip.anchor);
+
+    if (Tooltip.isItemLink) then
+        GameTooltip:SetHyperlink(Lines);
+    elseif (Tooltip.isFunction) then
+        local LineResult = Lines();
+        if (not LineResult) then
+            return;
+        end
+
+        if (type(LineResult) == "string") then
+            LineResult = { LineResult };
+        end
+
+        for _, line in pairs(LineResult) do
+            if (GL:getItemIDFromLink(line)) then
+                GameTooltip:SetHyperlink(line);
+            else
+                GameTooltip:AddLine(line);
+            end
+        end
+    else
+        for _, line in pairs(Lines) do
+            GameTooltip:AddLine(line);
+        end
+    end
+
+    GameTooltip:Show();
+end
+
+---@param Target Frame
+local function hideTooltip(Target)
+    if (Target._gargulTooltip) then
+        GameTooltip:Hide();
+    end
+end
+
+---@param Owner table AceGUI widget or frame
+---@param Target Frame
+---@param Tooltip table
+---@return nil
+function Interface:attachTooltip(Owner, Target, Tooltip)
+    if (not Target._gargulTooltipHooked) then
+        Target._gargulTooltipHooked = true;
+        Target:HookScript("OnEnter", showTooltip);
+        Target:HookScript("OnLeave", hideTooltip);
+    end
+
+    if (not Target._gargulTooltip and Target.IsMouseEnabled) then
+        Target._gargulMouseEnabled = Target:IsMouseEnabled();
+    end
+
     if (Target.EnableMouse) then
         Target:EnableMouse(true);
     end
 
-    Target:HookScript("OnEnter", function ()
-        if (Target.GetEffectiveAlpha and Target:GetEffectiveAlpha() == 0) then
-            return;
-        end
+    Target._gargulTooltip = Tooltip;
 
-        GameTooltip:SetOwner(Target, "ANCHOR_CURSOR");
-        GameTooltip:SetHyperlink(itemLink);
-        GameTooltip:Show();
-    end);
+    if (Owner.frame and Owner.SetCallback) then
+        Owner:SetCallback("OnRelease", function ()
+            Target._gargulTooltip = nil;
 
-    Target:HookScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
+            if (Target.EnableMouse) then
+                Target:EnableMouse(Target._gargulMouseEnabled and true or false);
+            end
+        end);
+    end
 end
 
 ---@param Owner Frame
@@ -1457,53 +1537,12 @@ function Interface:addTooltip(Owner, Lines, anchor)
         end
     end
 
-    local Target = Owner.frame and Owner.frame or Owner;
-
-    -- Make sure mouse events are enabled
-    if (Target.EnableMouse) then
-        Target:EnableMouse(true);
-    end
-
-    Target:HookScript("OnEnter", function ()
-        if (Target.GetEffectiveAlpha
-            and Target:GetEffectiveAlpha() == 0
-        ) then
-            return;
-        end
-
-        GameTooltip:SetOwner(Target, "ANCHOR_" .. anchor);
-
-        if (isItemLink) then
-            GameTooltip:SetHyperlink(Lines);
-        elseif (isFunction) then
-            local LineResult = Lines();
-            if (not LineResult) then
-                return;
-            end
-
-            if (type(LineResult) == "string") then
-                LineResult = { LineResult };
-            end
-
-            for _, line in pairs(LineResult) do
-                if (GL:getItemIDFromLink(line)) then
-                    GameTooltip:SetHyperlink(line);
-                else
-                    GameTooltip:AddLine(line);
-                end
-            end
-        else
-            for _, line in pairs(Lines) do
-                GameTooltip:AddLine(line);
-            end
-        end
-
-        GameTooltip:Show();
-    end);
-
-    Target:HookScript("OnLeave", function ()
-        GameTooltip:Hide();
-    end);
+    self:attachTooltip(Owner, GL.mouseRegionFor(Owner.frame and Owner.frame or Owner), {
+        Lines = Lines,
+        isItemLink = isItemLink,
+        isFunction = isFunction,
+        anchor = anchor,
+    });
 end
 
 --- Set resize bounds of given element
@@ -1958,10 +1997,18 @@ function Interface:createButton(Parent, Details)
         Button = CreateFrame("Button", name, Parent, "UIPanelButtonTemplate");
     else
         name = Button:GetName();
+        Button._gargulPooled = nil;
+
+        for _, key in pairs({ "normalTexture", "highlightTexture", "disabledTexture", }) do
+            if (Button[key]) then
+                Button[key]:SetTexture(nil);
+                Button[key]:SetDesaturated(false);
+            end
+        end
     end
 
     Button:SetParent(Parent);
-    Button:SetEnabled(true);
+    GL.setEnabled(Button, true);
     Button:ClearAllPoints();
     Button:SetSize(width, height);
     Button.updateOn = updateOn;
@@ -2050,7 +2097,7 @@ function Interface:createButton(Parent, Details)
         Button.update = update;
 
         for _, event in pairs(updateOn) do
-            GL.Events:register(nil, event, function () Button:update(); end);
+            GL.Events:register(name .. event .. "Listener", event, function () Button:update(); end);
         end
 
         if (fireUpdateOnCreation) then
@@ -2067,19 +2114,11 @@ end
 ---@param Button table
 ---@return nil
 function Interface:releaseButton(Button)
-    local name = Button:GetName();
+    if (type(Button) ~= "table" or Button._gargulPooled) then
+        return;
+    end
 
-    -- Make sure we can release the button unto our pool for recycling purposes
-    Button:SetMotionScriptsWhileDisabled(false);
-    Button:SetParent(UIParent);
-    Button.normalTexture = nil;
-    Button.highlightTexture = nil;
-    Button.disabledTexture = nil;
-    Button.update = nil;
-    Button.OnEnter = nil;
-    Button.OnLeave = nil;
-    Button.OnClick = nil;
-    Button:ClearAllPoints();
+    local name = Button:GetName();
 
     -- Get rid of the button's event listeners
     for _, event in pairs(Button.updateOn or {}) do
@@ -2087,10 +2126,17 @@ function Interface:releaseButton(Button)
     end
 
     Button:Hide();
-    Button = nil;
+    Button:SetMotionScriptsWhileDisabled(false);
+    Button:SetScript("OnEnter", nil);
+    Button:SetScript("OnLeave", nil);
+    Button:SetScript("OnClick", nil);
+    Button.update = nil;
+    Button.updateOn = nil;
+    Button:ClearAllPoints();
+    Button:SetParent(UIParent);
 
-    ---@todo: figure out why reusing doesn't work
-    --tinsert(self.FramePool.Buttons, Button);
+    Button._gargulPooled = true;
+    tinsert(self.FramePool.Buttons, Button);
 end
 
 --- Create a settings (cogwheel) button
@@ -2110,8 +2156,8 @@ end
 ---@return Frame
 function Interface:createShareButton(Parent, Details)
     Details = Details or {};
-    Details.normalTexture = "Interface/AddOns/Gargul/Assets/Buttons/share";
-    Details.highlightTexture = "Interface/AddOns/Gargul/Assets/Buttons/share-highlighted";
+    Details.normalTexture = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\share";
+    Details.highlightTexture = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\share-highlighted";
 
     local Button = self:createButton(Parent, Details);
     local position = Details.position;

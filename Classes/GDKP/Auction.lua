@@ -129,9 +129,9 @@ function Auction:_init()
         DB:set("GDKP.Queue", self.Queue or {});
     end);
     self.Queue = DB:get("GDKP.Queue", {});
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(1, nil, function ()
         self:_initializeQueue();
-    end, 1);
+    end);
 
     self._initialized = true;
     return true;
@@ -144,8 +144,8 @@ function Auction:_initializeQueue()
     -- We're not allowed to populate the queue
     if (not Auctioneer:allowedToBroadcast()
         or (GL.User.isInGroup
-            and GL.GetLootMethod() == "master"
-            and not GL.User.isMasterLooter
+            and GL.User:hasEffectiveMasterLooter()
+            and not GL.User:isEffectiveMasterLooter()
         )
     ) then
         return;
@@ -165,12 +165,12 @@ function Auction:_initializeQueue()
     self.Queue = {};
     local QueueAddTimer;
     -- Add items in intervals to alleviate UI/performance strain
-    QueueAddTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+    QueueAddTimer = GL:interval(.1, "GDKP.Auction.QueueAddTimer", function ()
         GL:debug("Run Auction._initializeQueue");
         local Queued = SortedQueue[i];
         if (not Queued) then
             GL:debug("Cancel Auction._initializeQueue");
-            GL.Ace:CancelTimer(QueueAddTimer);
+            GL:cancelTimer(QueueAddTimer);
             SortedQueue = nil;
 
             self._broadcastingDisabled = false;
@@ -187,7 +187,7 @@ function Auction:_initializeQueue()
 
         i = i + 1;
         return Auctioneer:addToQueue(Queued.itemLink, Queued.identifier, false);
-    end, .1);
+    end);
 end
 
 ---@return nil
@@ -213,11 +213,11 @@ function Auction:userWasOutBidHandler()
     end
 
     -- Flash the game icon in case the player alt-tabbed
-    FlashClientIcon();
+    GL.FlashClientIcon();
 
     -- We don't want to spam the user with alerts!
     if (self.lastOutBidNotificationShownAt
-        and GetServerTime() - self.lastOutBidNotificationShownAt <= 8
+        and GL.GetServerTime() - self.lastOutBidNotificationShownAt <= 8
     ) then
         return;
     end
@@ -228,7 +228,7 @@ function Auction:userWasOutBidHandler()
         GL:playSound(sound);
     end
 
-    self.lastOutBidNotificationShownAt = GetServerTime();
+    self.lastOutBidNotificationShownAt = GL.GetServerTime();
     GL.Interface.Alerts:fire("GargulNotification", {
         message = "|c00BE3333" .. L["You were outbid!"] .. "|r",
     });
@@ -275,7 +275,7 @@ function Auction:create(itemLinkOrID, price, winner, sessionID, Bids, note, awar
         itemID = itemID,
         itemLink = itemLink,
         manualAdjustment = self:concernsManualAdjustment(itemID) or nil,
-        createdAt = GetServerTime(),
+        createdAt = GL.GetServerTime(),
         note = note ~= "" and note or nil,
         CreatedBy = {
             class = GL.User.class,
@@ -359,7 +359,7 @@ function Auction:delete(sessionID, auctionID, reason)
     Instance.PreviousStates = Instance.PreviousStates or {};
 
     local PreviousState = {
-        createdAt = GetServerTime(),
+        createdAt = GL.GetServerTime(),
         price = Instance.price,
         CreatedBy = {
             class = GL.User.class,
@@ -484,7 +484,7 @@ function Auction:storeCurrent(winner, bid, awardChecksum)
 
     -- Make sure the item is valid
     if (not GL:higherThanZero(itemID)
-        or not GL:higherThanZero(GetItemInfoInstant(GL.GDKP.Auction.Current.itemLink))
+        or not GL:higherThanZero(GL.GetItemInfoInstant(GL.GDKP.Auction.Current.itemLink))
     ) then
         GL:warning((L["Unknown itemID in Auction:create: %s"]):format(tostring(itemID)));
         return false;
@@ -536,14 +536,15 @@ function Auction:sanitize(Instance)
     end
 
     --[[ Auction.CreatedBy ]]
+    -- Forever has no realms
     if (type (Instance.CreatedBy.class) ~= "string"
         or type (Instance.CreatedBy.name) ~= "string"
         or GL:empty(Instance.CreatedBy.name)
         or type (Instance.CreatedBy.race) ~= "string"
         or type (Instance.CreatedBy.uuid) ~= "string"
-        or not strmatch(Instance.CreatedBy.uuid, "^Player%-[0-9]+%-[A-Z0-9]+$")
+        or not strmatch(Instance.CreatedBy.uuid, "^0x%x+$")
         or type (Instance.CreatedBy.realm) ~= "string"
-        or GL:empty(Instance.CreatedBy.realm)
+        or (not GL.isForever and GL:empty(Instance.CreatedBy.realm))
     ) then
         GL:xd("Auction:sanitize step 2 failed, contact support!");
         GL:xd(Instance);
@@ -608,9 +609,9 @@ function Auction:sanitize(Instance)
                 or GL:empty(Bidder.name)
                 or type (Bidder.race) ~= "string"
                 or type (Bidder.uuid) ~= "string"
-                or not strmatch(Bidder.uuid, "^Player%-[0-9]+%-[A-Z0-9]+$")
+                or not strmatch(Bidder.uuid, "^0x%x+$")
                 or type (Bidder.realm) ~= "string"
-                or GL:empty(Bidder.realm)
+                or (not GL.isForever and GL:empty(Bidder.realm))
             ) then
                 GL:xd("Auction:sanitize step 6 failed, contact support!\n" .. GL.JSON:encode(Bidder));
                 return false;
@@ -661,7 +662,7 @@ function Auction:sanitize(Instance)
             ))
             or (not GL:empty(Winner.uuid) and (
                 type(Winner.uuid) ~= "string"
-                or not strmatch(Winner.uuid, "^Player%-[0-9]+%-[A-Z0-9]+$")
+                or not strmatch(Winner.uuid, "^0x%x+$")
             ))
             or (not GL:empty(Winner.realm) and
                 type(Winner.realm) ~= "string"
@@ -1031,7 +1032,7 @@ function Auction:broadcastQueue(immediately)
         return;
     end
 
-    GL.Ace:CancelTimer(self.QueueBroadcastTimer);
+    GL:cancelTimer(self.QueueBroadcastTimer);
     self:sanitizeQueue();
 
     if (not Auctioneer:allowedToBroadcast()) then
@@ -1082,9 +1083,9 @@ function Auction:broadcastQueue(immediately)
         return;
     end
 
-    self.QueueBroadcastTimer = GL.Ace:ScheduleTimer(function ()
+    self.QueueBroadcastTimer = GL:after(BROADCAST_QUEUE_DELAY_IN_SECONDS, nil, function ()
         broadcast();
-    end, BROADCAST_QUEUE_DELAY_IN_SECONDS);
+    end);
 end
 
 ---@return nil
@@ -1168,7 +1169,7 @@ function Auction:announceStart(itemLink, minimumBid, minimumIncrement, duration,
 
     -- We're still waiting for an auction to start
     if (self.waitingForStart
-        and GetServerTime() - self.waitingForStart < 6
+        and GL.GetServerTime() - self.waitingForStart < 6
     ) then
         return;
     end
@@ -1178,7 +1179,7 @@ function Auction:announceStart(itemLink, minimumBid, minimumIncrement, duration,
         return;
     end
 
-    self.waitingForStart = GetServerTime();
+    self.waitingForStart = GL.GetServerTime();
     local Bids = self.Current.Bids;
     local TopBid = self.Current.TopBid;
     duration = tonumber(duration) or 0;
@@ -1283,7 +1284,7 @@ end
 ---@param time number
 ---@return boolean
 function Auction:announceExtension(time)
-    self.waitingForReschedule = GetServerTime();
+    self.waitingForReschedule = GL.GetServerTime();
 
     time = tonumber(time) or 0
     if (time < 1) then
@@ -1292,7 +1293,7 @@ function Auction:announceExtension(time)
         return false;
     end
 
-    local secondsLeft = GL.Ace:TimeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2);
+    local secondsLeft = GL:timeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2);
     local newDuration = math.ceil(secondsLeft + time);
 
     if (newDuration < time) then
@@ -1307,7 +1308,7 @@ end
 ---@param time number
 ---@return boolean
 function Auction:announceShortening(time)
-    self.waitingForReschedule = GetServerTime();
+    self.waitingForReschedule = GL.GetServerTime();
 
     time = tonumber(time) or 0
     if (time < 1) then
@@ -1316,7 +1317,7 @@ function Auction:announceShortening(time)
         return false;
     end
 
-    local secondsLeft = GL.Ace:TimeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2);
+    local secondsLeft = GL:timeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2);
     local newDuration = math.ceil(secondsLeft - time);
 
     -- In order to prevent funny business we won't allow anything lower than 5 for the new time
@@ -1336,7 +1337,7 @@ function Auction:announceReschedule(time)
         return;
     end
 
-    self.waitingForReschedule = GetServerTime();
+    self.waitingForReschedule = GL.GetServerTime();
 
     time = tonumber(time) or 0
     if (time < 1) then
@@ -1378,14 +1379,14 @@ function Auction:reschedule(CommMessage)
     self.Current.duration = time;
     GL.Interface.GDKP.Bidder:changeDuration(time);
     SecondsAnnounced = {};
-    GL.Ace:CancelTimer(self.timerID);
+    GL:cancelTimer(self.timerID);
 
     if (self:startedByMe()) then
-        self.timerID = GL.Ace:ScheduleTimer(function ()
+        self.timerID = GL:after(math.ceil(time + GL.Settings:get("GDKP.auctionEndLeeway", 2)), nil, function ()
             self:stop();
             self:announceStop();
             Auctioneer:timeRanOut();
-        end, math.ceil(time + GL.Settings:get("GDKP.auctionEndLeeway", 2)));
+        end);
     end
 
     self.waitingForReschedule = false;
@@ -1399,7 +1400,7 @@ function Auction:timeRemaining()
         return false;
     end
 
-    return math.ceil(GL.Ace:TimeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
+    return math.ceil(GL:timeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
 end
 
 --- Start an auction
@@ -1409,10 +1410,6 @@ end
 ---@param CommMessage CommMessage
 ---@return nil
 function Auction:start(CommMessage)
-    if (not GL.GDKPIsAllowed) then
-        return;
-    end
-
     local content = CommMessage.content;
     self.waitingForStart = false;
 
@@ -1529,11 +1526,11 @@ function Auction:start(CommMessage)
                 end
             end
 
-            self.timerID = GL.Ace:ScheduleTimer(function ()
+            self.timerID = GL:after(math.ceil(duration + GL.Settings:get("GDKP.auctionEndLeeway", 2)), nil, function ()
                 self:stop();
                 self:announceStop();
                 Auctioneer:timeRanOut();
-            end, math.ceil(duration + GL.Settings:get("GDKP.auctionEndLeeway", 2)));
+            end);
         end
 
         -- Send a countdown in chat when enabled
@@ -1555,8 +1552,8 @@ function Auction:start(CommMessage)
                 or duration >= numberOfFiveSecondsToCountdown
             )
         ) then
-            self.countDownTimer = GL.Ace:ScheduleRepeatingTimer(function ()
-                local secondsLeft = math.ceil(GL.Ace:TimeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
+            self.countDownTimer = GL:interval(.2, "GDKP.Auction.countDownTimer", function ()
+                local secondsLeft = math.ceil(GL:timeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
                 if ((secondsLeft <= numberOfSecondsToCountdown
                         or GL:inTable(FiveSecondsToAnnounce, secondsLeft)
                     )
@@ -1578,14 +1575,14 @@ function Auction:start(CommMessage)
                         false
                     );
                 end
-            end, .2);
+            end);
         end
 
         -- Play raid warning sound
-        GL:playSound(SOUNDKIT.RAID_WARNING);
+        GL:playSound(GL.SOUNDKIT.RAID_WARNING);
 
         -- Flash the game icon in case the player alt-tabbed
-        FlashClientIcon();
+        GL.FlashClientIcon();
 
         -- Automatically auto-bid on the item if we set an auto bid max
         if (self.QueuedItemAutoBids[Details.id]) then
@@ -1641,10 +1638,10 @@ function Auction:stop(CommMessage)
     self:stopAutoBid();
 
     -- Play raid warning sound
-    GL:playSound(SOUNDKIT.RAID_WARNING);
+    GL:playSound(GL.SOUNDKIT.RAID_WARNING);
 
     self.inProgress = false;
-    GL.Ace:CancelTimer(self.timerID);
+    GL:cancelTimer(self.timerID);
 
     GL.Interface.GDKP.Bidder:hide();
 
@@ -1663,7 +1660,7 @@ function Auction:stop(CommMessage)
         end
     end
 
-    GL.Ace:CancelTimer(self.countDownTimer);
+    GL:cancelTimer(self.countDownTimer);
     self.countDownTimer = nil;
 
     Events:fire("GL.GDKP_AUCTION_STOPPED");
@@ -1689,7 +1686,7 @@ function Auction:listenForBids()
     end
 
     -- Make sure the timer to cancel listening for bids is cancelled
-    GL.Ace:CancelTimer(self.bidListenerCancelTimerID);
+    GL:cancelTimer(self.bidListenerCancelTimerID);
 
     self.listeningForBids = true;
     self.lastBidReceivedAt = 0;
@@ -1717,7 +1714,7 @@ end
 ---@return nil
 function Auction:stopListeningForBids()
     if (self.bidListenerCancelTimerID) then
-        GL.Ace:CancelTimer(self.bidListenerCancelTimerID);
+        GL:cancelTimer(self.bidListenerCancelTimerID);
     end
 
     self.listeningForBids = false;
@@ -1789,7 +1786,7 @@ function Auction:setAutoBid(max, queuedItemChecksum)
     self.maxBid = max;
 
     -- Make sure we're the highest bidder, if not then bid
-    if (GL:tableGet(self.Current, "TopBid.Bidder.name") ~= GL.User.name) then
+    if (not GL:playerNamesMatch(GL:tableGet(self.Current, "TopBid.Bidder.name"), GL.User.name)) then
         self:bid(lowestMinimumBid);
     end
 
@@ -1845,7 +1842,7 @@ function Auction:stopAutoBid()
     self.autoBiddingIsActive = nil;
     self.maxBid = nil;
 
-    GL.Ace:CancelTimer(self.AutoBidTimer);
+    GL:cancelTimer(self.AutoBidTimer);
     self.AutoBidTimer = nil;
 
     GL.Interface.GDKP.Bidder:autoBidStopped();
@@ -1857,9 +1854,9 @@ end
 function Auction:userIsTopBidder()
     return self.Current.TopBid.bidder
         and (
-            GL:iEquals(self.Current.TopBid.bidder, GL.User.name)
+            GL:playerNamesMatch(self.Current.TopBid.bidder, GL.User.name)
             or self.Current.TopBid.Bidder.uuid == GL.User.id
-            or GL:iEquals(self.Current.TopBid.Bidder.name, GL.User.name)
+            or GL:playerNamesMatch(self.Current.TopBid.Bidder.name, GL.User.name)
         );
 end
 
@@ -1881,9 +1878,9 @@ function Auction:autoBid()
 
     -- Make sure we only bid once every Xs (spam throttle)
     if (GetTime() - self.lastBidAt < AUTO_BID_THROTTLE_IN_SECONDS) then
-        GL.Ace:CancelTimer(self.AutoBidTimer);
+        GL:cancelTimer(self.AutoBidTimer);
 
-        self.AutoBidTimer = GL.Ace:ScheduleTimer(function ()
+        self.AutoBidTimer = GL:after(1, nil, function ()
             -- Looks like we got back on top in the meantime
             if (self:userIsTopBidder()) then
                 return;
@@ -1894,7 +1891,7 @@ function Auction:autoBid()
             end
 
             self:minimumBid();
-        end, 1);
+        end);
 
         return true;
     end
@@ -1954,7 +1951,7 @@ function Auction:processBid(message, bidder)
         return;
     end
 
-    local Bidder = GL:iEquals(GL:formatPlayerName(bidder), GL.User.name) and GL.User or GL.Player:fromName(bidder);
+    local Bidder = GL:playerNamesMatch(GL:formatPlayerName(bidder), GL.User.name) and GL.User or GL.Player:fromName(bidder);
     local bidderGUID = GDKP:playerGUID(Bidder.fqn);
 
     BidEntry = {
@@ -1968,7 +1965,7 @@ function Auction:processBid(message, bidder)
         },
         bid = bid,
         bidder = bidderGUID,
-        createdAt = GetServerTime(),
+        createdAt = GL.GetServerTime(),
     };
 
     -- Determine the minimum bid
@@ -1992,7 +1989,7 @@ function Auction:processBid(message, bidder)
             not bidTooLow or Settings:get("GDKP.invalidBidsTriggerAntiSnipe")
         )) then
             self.lastBidReceivedAt = GetTime();
-            local secondsLeft = math.floor(GL.Ace:TimeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
+            local secondsLeft = math.floor(GL:timeLeft(self.timerID) - GL.Settings:get("GDKP.auctionEndLeeway", 2));
             if (GL:lt(secondsLeft, self.Current.antiSnipe)) then
                 self:announceReschedule(self.Current.antiSnipe);
             end
@@ -2010,7 +2007,7 @@ function Auction:processBid(message, bidder)
 
     self.lastBidReceivedAt = GetTime();
 
-    if (GL:iEquals(Bidder.name, GL.User.name)) then
+    if (GL:playerNamesMatch(Bidder.name, GL.User.name)) then
         self.Current.iBid = true;
     end
 
@@ -2086,3 +2083,5 @@ function Auction:messageToBid(message, minBid)
 
     return bid;
 end
+
+GL:registerForInit(Auction);

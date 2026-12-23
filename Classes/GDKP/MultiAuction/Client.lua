@@ -173,12 +173,29 @@ function Client:decodeAuctionsFromComm(CommItems, callback)
     end
 end
 
+--- The auctioneer's clock. 3.3.5a has no GetServerTime, so every client runs on its own PC clock
+---
+---@return number
+function Client:now()
+    return GL.GetServerTime() - (self.clockOffset or 0);
+end
+
+--- Transit time only adds to the difference, so the smallest one is closest to the real clock skew
+---
+---@param Message table
 ---@return nil
-function Client:start(Message)
-    if (not GL.GDKPIsAllowed) then
+function Client:syncClock(Message)
+    local sentAt = tonumber(GL:tableGet(Message, "content.now"));
+
+    if (not GL.isLegacy or not sentAt or GL:tableGet(Message, "Sender.isSelf")) then
         return;
     end
 
+    self.clockOffset = math.min(self.clockOffset or math.huge, GL.GetServerTime() - sentAt);
+end
+
+---@return nil
+function Client:start(Message)
     -- Make sure that whoever sent us this message is actually allowed to start a multi-auction
     if (not Auctioneer:userIsAllowedToBroadcast(GL:tableGet(Message, "Sender.id", Message.Sender.name))) then
         return;
@@ -187,6 +204,9 @@ function Client:start(Message)
     if (not GL.Version:leftIsNewerThanOrEqualToRight(Message.version, "7.2.2")) then
         GL:error((L["The loot master (%s) is outdated, this can cause bids to fail!"]):format(GL:formatPlayerName(Message.Sender.fqn)));
     end
+
+    self.clockOffset = nil;
+    self:syncClock(Message);
 
     self:decodeAuctionsFromComm(GL:tableGet(Message, "content.ItemDetails", {}), function (Auctions)
         self.AuctionDetails = {
@@ -198,7 +218,7 @@ function Client:start(Message)
         };
 
         local runningAuctions = false;
-        local serverTime = GetServerTime();
+        local serverTime = self:now();
         for _, Item in pairs(Auctions) do
             if (serverTime < Item.endsAt) then
                 runningAuctions = true;
@@ -263,14 +283,14 @@ function Client:addToCurrentSession(link, duration, minimum, increment)
 
         self.AuctionDetails.Auctions[lastAuctionID] = {
             auctionID = lastAuctionID,
-            isBOE = GL:inTable({ Enum.ItemBind.OnEquip, Enum.ItemBind.Quest }, Item.bindType),
+            isBOE = GL:inTable({ GL.Enum.ItemBind.OnEquip, GL.Enum.ItemBind.Quest }, Item.bindType),
             itemLevel = Item.level,
             name = Item.name,
             quality = Item.quality,
             link = Item.link,
             minimum = minimum,
             increment = increment,
-            endsAt = GetServerTime() + duration,
+            endsAt = GL.GetServerTime() + duration,
         };
 
         Auctioneer.IDsToAnnounce[lastAuctionID] = true;
@@ -356,6 +376,8 @@ function Client:updateBids(Message)
         return;
     end
 
+    self:syncClock(Message);
+
     for auctionID, Change in pairs(Message.content or {}) do
         (function ()
             if (type(Change) ~= "table") then
@@ -378,7 +400,7 @@ function Client:updateBids(Message)
                 return;
             end
 
-            local bidderIsMe = GL:iEquals(bidder, GL.User.fqn);
+            local bidderIsMe = GL:playerNamesMatch(bidder, GL.User.fqn);
 
             -- The auctioneer already did this on his end before sending it to us
             if (not Message.Sender.isSelf) then
@@ -400,7 +422,7 @@ function Client:updateBids(Message)
                 -- We were top bidder but not anymore
                 elseif (not Client.AuctionDetails.Auctions[auctionID].iWasOutBid
                     and not bidderIsMe
-                    and GL:iEquals(GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""), GL.User.fqn)
+                    and GL:playerNamesMatch(GL:tableGet(Client.AuctionDetails.Auctions[auctionID], "CurrentBid.player", ""), GL.User.fqn)
                 ) then
                     Client:outbidNotification();
 
@@ -505,7 +527,7 @@ end
 ---@return nil
 function Client:outbidNotification()
     -- Flash the game icon in case the player alt-tabbed
-    FlashClientIcon();
+    GL.FlashClientIcon();
 
     GL:after(2, "GDKP.MultiAuction.OutbidNotification", function ()
         -- Play a sound if the user enabled it
@@ -527,3 +549,5 @@ function Client:outbidNotification()
         end
     end);
 end
+
+GL:registerForInit(Client);

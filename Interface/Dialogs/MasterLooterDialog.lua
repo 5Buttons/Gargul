@@ -30,7 +30,7 @@ function MasterLooterDialog:_init()
         if (self.VersionCheckTimer) then
             GL:debug("Cancel MasterLooterDialog.VersionCheckTimer");
 
-            GL.Ace:CancelTimer(self.VersionCheckTimer);
+            GL:cancelTimer(self.VersionCheckTimer);
             self.VersionCheckTimer = nil;
         end
 
@@ -51,16 +51,16 @@ function MasterLooterDialog:_init()
         -- Announce potential addon conflicts
         if (not self.announcedConflictingAddons) then
             self.announcedConflictingAddons = true;
-            GL:announceConflictingAddons();
+            self:announceConflictingAddons();
         end
 
         -- Make sure we periodically check whether the master looter's Gargul version is up-to-date
         GL:debug("Schedule new MasterLooterDialog.VersionCheckTimer");
-        self.VersionCheckTimer = GL.Ace:ScheduleRepeatingTimer(function ()
+        self.VersionCheckTimer = GL:interval(1800, "Dialogs.MasterLooterDialog.VersionCheckTimer", function ()
             GL:debug("Run MasterLooterDialog.VersionCheckTimer");
 
             GL.Version:inspectQuietly();
-        end, 1800);
+        end);
 
         GL.Version:inspectQuietly();
     end);
@@ -69,7 +69,7 @@ function MasterLooterDialog:_init()
         if (self.VersionCheckTimer) then
             GL:debug("Cancel MasterLooterDialog.VersionCheckTimer");
 
-            GL.Ace:CancelTimer(self.VersionCheckTimer);
+            GL:cancelTimer(self.VersionCheckTimer);
             self.VersionCheckTimer = nil;
         end
     end);
@@ -96,7 +96,7 @@ function MasterLooterDialog:flightAttendant()
 
     -- If the add-on has not been loaded for that long yet we need
     -- to set a delay for the announcement message
-    local addonLoadedInSeconds = GetServerTime() - GL.loadedOn;
+    local addonLoadedInSeconds = GL.GetServerTime() - GL.loadedOn;
 
     -- No need to announce if it's < 5 since it's most likely a /reload
     if (addonLoadedInSeconds >= 5) then
@@ -276,3 +276,26 @@ function MasterLooterDialog:close()
 
     self.isVisible = false;
 end
+
+--- Announce conflicting addons, if any
+---@return nil
+function MasterLooterDialog:announceConflictingAddons()
+    local ConflictingAddons = {};
+    local addonLoadedFunction = IsAddOnLoaded or C_AddOns.IsAddOnLoaded;
+
+    for _, addon in pairs(GL.Data.Constants.GargulConflictsWith) do
+        if (addonLoadedFunction(addon)) then
+            tinsert(ConflictingAddons, addon);
+        end
+    end
+
+    if (GL:empty(ConflictingAddons)) then
+        return;
+    end
+
+    GL:warning((L["You have one or more addons installed that can potentially cause Gargul to misfunction: %s"]):format(
+        table.concat(ConflictingAddons, ", ")
+    ));
+end
+
+GL:registerForInit(MasterLooterDialog);

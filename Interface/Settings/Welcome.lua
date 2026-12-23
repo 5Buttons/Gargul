@@ -10,7 +10,7 @@ local AceGUI = GL.AceGUI;
 
 ---@class WelcomeSettings
 GL.Interface.Settings.Welcome = {
-    description = "\n|c00FFF569Welcome to Gargul!|r\n\nNew? Click |c00A79EFFStart here|r below for a quick tour of GDKP, Softres, auto looting and more.\n\nEverything can be tested without being in a raid!",
+    description = L["\n|c00FFF569Welcome to Gargul!|r\n\nNew? Click |c00A79EFFStart here|r below for a quick tour of GDKP, Softres, auto looting and more.\n\nEverything can be tested without being in a raid!"],
 };
 local Welcome = GL.Interface.Settings.Welcome; ---@type WelcomeSettings
 
@@ -28,7 +28,7 @@ function Welcome:draw(Parent)
     Parent:AddChild(StartHere);
 
     local OpenBonusFeatures = AceGUI:Create("Button");
-    OpenBonusFeatures:SetText("Bonus Features");
+    OpenBonusFeatures:SetText(L["Bonus Features"]);
     OpenBonusFeatures:SetCallback("OnClick", function ()
         GL.Settings:close();
         GL.Interface.BonusFeatures:open();
@@ -43,7 +43,7 @@ function Welcome:draw(Parent)
     Parent:AddChild(HorizontalSpacer);
 
     local DiscordLabel = AceGUI:Create("Label");
-    DiscordLabel:SetText("Join us on discord!\n");
+    DiscordLabel:SetText(L["Join us on discord!\n"]);
     DiscordLabel:SetFontObject(_G.GameFontNormal);
     DiscordLabel:SetFullWidth(true);
     Parent:AddChild(DiscordLabel);
@@ -66,12 +66,12 @@ function Welcome:draw(Parent)
 
     local HighlightTex = DiscordRow:CreateTexture(nil, "HIGHLIGHT");
     HighlightTex:SetAllPoints();
-    HighlightTex:SetColorTexture(1, 1, 1, .06);
+    HighlightTex:SetTexture(1, 1, 1, .06);
 
     local DiscordLogo = DiscordRow:CreateTexture(nil, "ARTWORK");
     DiscordLogo:SetSize(20, 20);
     DiscordLogo:SetPoint("LEFT", DiscordRow, "LEFT", 0, 0);
-    DiscordLogo:SetTexture("Interface/AddOns/Gargul/Assets/Icons/discord");
+    DiscordLogo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Icons\\discord");
 
     local DiscordURLText = GL.Interface:createFontString(DiscordRow, ("|c00%sdiscord.gg/D3mDhYPVzf|r"):format(Constants.addonHexColor));
     DiscordURLText:SetPoint("LEFT", DiscordLogo, "RIGHT", 8, 0);

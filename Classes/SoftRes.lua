@@ -45,7 +45,7 @@ function SoftRes:_init()
     end
 
     --- Connect to LootReserve
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(5, nil, function ()
         if (type(_G.LootReserve) ~= "table"
             or type(_G.LootReserve.RegisterListener) ~= "function"
         ) then
@@ -66,9 +66,9 @@ function SoftRes:_init()
             _G.LootReserve:PromptListener("RESERVES", GL.name)
         else
             GL:error(L["Failed to connect to LootReserve, contact support (include message below)"]);
-            DevTools_Dump{ success, result };
+            GL:xd({ success, result });
         end
-    end, 5);
+    end);
 
     --- Register listener for whisper command.
     GL.Events:register("SoftResWhisperListener", "CHAT_MSG_WHISPER", function (event, message, sender)
@@ -91,7 +91,7 @@ function SoftRes:_init()
 
     -- Remove old SoftRes data if it's more than 10h old
     if (self:available()
-        and DB:get("SoftRes.MetaData.importedAt") < GetServerTime() - 36000
+        and DB:get("SoftRes.MetaData.importedAt") < GL.GetServerTime() - 36000
     ) then
         self:clear();
     end
@@ -122,6 +122,8 @@ end
 ---@param sender string
 ---@return nil
 function SoftRes:handleWhisperCommand(_, message, sender)
+    message = message:gsub("^%?", "!");
+
     local validPrefixDetected = false;
     for _, prefix in pairs(GL:explode(L["!sr|!softres|!softreserve"], "|") or {}) do
         if (GL:strStartsWith(message, prefix)) then
@@ -138,7 +140,7 @@ function SoftRes:handleWhisperCommand(_, message, sender)
 
     -- Fetch everything soft-reserved by the sender
     local Reserves = GL:tableGet(self.MaterializedData.DetailsByPlayerName, ("%s.Items"):format(
-        strlower(name)
+        GL:playerNameKey(name)
     ), {});
 
     -- Nothing reserved
@@ -219,7 +221,7 @@ function SoftRes:requestData()
 
         -- Master looting is active, return the name of the master looter
         if (lootMethod == "master") then
-            return GetRaidRosterInfo(masterLooterIndex);
+            return GL.GetRaidRosterInfo(masterLooterIndex);
         end
 
         -- Fetch the group leader
@@ -229,7 +231,7 @@ function SoftRes:requestData()
         end
 
         for index = 1, maximumNumberOfGroupMembers do
-            local name, rank = GetRaidRosterInfo(index);
+            local name, rank = GL.GetRaidRosterInfo(index);
 
             -- Rank 2 means leader
             if (name and rank == 2) then
@@ -350,7 +352,7 @@ function SoftRes:materializeData()
 
     for _, SoftResEntry in pairs(DB:get("SoftRes.SoftReserves", {})) do
         local class = strlower(SoftResEntry.class or "");
-        local name = strlower(SoftResEntry.name or "");
+        local name = GL:playerNameKey(SoftResEntry.name or "");
         local note = SoftResEntry.note or "";
         local plusOnes = SoftResEntry.plusOnes or 0;
 
@@ -379,7 +381,7 @@ function SoftRes:materializeData()
             for _, itemID in pairs(SoftResEntry.Items or {}) do
                 if (GL:higherThanZero(itemID)) then
                     local _, itemType = GL.GetItemInfoInstant(itemID);
-                    if (not itemType) then
+                    if (not itemType and not GL.isLegacy) then
                         self:clearCorrupted();
                         return false;
                     end
@@ -453,23 +455,7 @@ function SoftRes:draw()
         return;
     end
 
-    -- No items were reserved yet (this is possible!)
-    if (GL:empty(self.MaterializedData.ReservedItemIDs)) then
-        return GL.Interface.SoftRes.Overview:draw();
-    end
-
-    -- Show the soft-reserve overview after all items are loaded
-    -- This is to ensure that all item data is available before we draw the UI
-    GL:onItemLoadDo(
-        self.MaterializedData.ReservedItemIDs or {},
-        function (_, error)
-            if (not error) then
-                return GL.Interface.SoftRes.Overview:draw();
-            end
-
-            self:clearCorrupted();
-        end
-    );
+    GL.Interface.SoftRes.Overview:draw();
 end
 
 --- Empty values are returned as nil so callers can skip them
@@ -500,7 +486,7 @@ end
 ---@param name string The name of the player
 ---@return table
 function SoftRes:getDetailsForPlayer(name)
-    name = strlower(name);
+    name = GL:playerNameKey(name);
 
     if (GL:empty(name)) then
         return {};
@@ -514,7 +500,7 @@ end
 ---@param name string The name of the player
 ---@param defaultClass string|nil The default class in case the player's class could not be determined
 function SoftRes:getPlayerClass(name, defaultClass)
-    name = strlower(name);
+    name = GL:playerNameKey(name);
     defaultClass = defaultClass or "priest";
 
     -- We try to fetch the class from the softreserve data first
@@ -621,7 +607,7 @@ end
 function SoftRes:clearCorrupted()
     self:clear();
     self:draw();
-    GL:error("One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!");
+    GL:error(L["One or more items could not be found. SoftRes was cleared. Make sure you import items that exist for this game version ( classic / SoD / retail )!"]);
 end
 
 --- Check whether the given player reserved the given item id
@@ -638,7 +624,7 @@ function SoftRes:itemIDIsReservedByPlayer(itemID, playerName)
     for _, itemID in pairs(AllLinkedItemIDs or {}) do
         if (GL:inTable(
             SoftResData[tostring(itemID)] or {},
-            strlower(GL:disambiguateName(playerName))
+            GL:playerNameKey(GL:disambiguateName(playerName))
         )) then
             return true;
         end
@@ -880,7 +866,7 @@ function SoftRes:playerReservesOnItem(idOrLink, playerName)
 
     for _, itemID in pairs(AllLinkedItemIDs or {}) do
         reserved = reserved + GL:tableGet(self.MaterializedData.DetailsByPlayerName, ("%s.Items.%s"):format(
-            strlower(playerName),
+            GL:playerNameKey(playerName),
             itemID
         ), 0);
     end
@@ -993,11 +979,11 @@ function SoftRes:import(data, openOverview)
             if (GL.Settings:get("SoftRes.enableWhisperCommand", true)
                 and (not GL.User.isInGroup
                     or not self.announcedImportSoftResAt -- Hasn't been announced yet
-                    or self.announcedImportSoftResAt <= GetServerTime() - 300 -- Was announced 5 minutes ago or more
+                    or self.announcedImportSoftResAt <= GL.GetServerTime() - 300 -- Was announced 5 minutes ago or more
                 )
             ) then
                 GL:sendChatMessage(
-                    L.CHAT["I just imported soft-reserves into Gargul. Whisper !sr to double-check your reserves!"],
+                    L.CHAT["I just imported soft-reserves into Gargul. Whisper ?sr to double-check your reserves!"],
                     "GROUP"
                 );
             end
@@ -1143,7 +1129,7 @@ function SoftRes:importLootReserveData(Reserves)
         HardReserves = {}, -- The weakaura format (CSV) doesn't include hard-reserves
         MetaData = {
             source = Constants.SoftReserveSources.lootReserve,
-            importedAt = GetServerTime(),
+            importedAt = GL.GetServerTime(),
             importString = "",
         },
     });
@@ -1229,7 +1215,7 @@ function SoftRes:importGargulData(data)
         discordUrl = discordUrl,
         hidden = hidden,
         id = id,
-        importedAt = GetServerTime(),
+        importedAt = GL.GetServerTime(),
         importString = importString,
         raidStartsAt = raidStartsAt,
         updatedAt = updatedAt,
@@ -1380,7 +1366,7 @@ function SoftRes:importCSVData(data, reportStatus)
                     class = "death knight";
                 end
 
-                playerName = strlower(playerName);
+                playerName = GL:playerNameKey(playerName);
 
                 if (not SoftReserveData[playerName]) then
                     SoftReserveData[playerName] = {
@@ -1423,7 +1409,7 @@ function SoftRes:importCSVData(data, reportStatus)
         HardReserves = {}, -- The weakaura format (CSV) doesn't include hard-reserves
         MetaData = {
             source = Constants.SoftReserveSources.weakaura,
-            importedAt = GetServerTime(),
+            importedAt = GL.GetServerTime(),
             importString = data,
         },
     });
@@ -1472,7 +1458,7 @@ function SoftRes:proposeNameFixes()
     local MemberByFoldedName = {};
     local ambiguousFold = {};
     for _, playerName in pairs(GL.User:groupMemberNames()) do
-        playerName = strlower(playerName);
+        playerName = GL:playerNameKey(playerName);
         local folded = GL:foldName(playerName);
 
         tinsert(GroupMemberNames, playerName);
@@ -1498,7 +1484,7 @@ function SoftRes:proposeNameFixes()
     local Variants = {};
     local VariantsByFold = {};
     for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
-        local member = MemberByName[strlower(Reservation.name)];
+        local member = MemberByName[GL:playerNameKey(Reservation.name)];
 
         if (member) then
             MemberReserved[member] = true;
@@ -1516,6 +1502,11 @@ function SoftRes:proposeNameFixes()
     for _, Reservation in pairs(Variants) do
         local folded = GL:foldName(Reservation.name);
         local member = not ambiguousFold[folded] and MemberByFoldedName[folded] or nil;
+
+        -- Forever reserves often only hold a first name, groupMemberIdentity links it if one member has that first name
+        if (not member and GL.isForever) then
+            member = MemberByName[GL:playerNameKey(GL:groupMemberIdentity(Reservation.name))];
+        end
 
         if (member
             and not MemberReserved[member]
@@ -1714,10 +1705,10 @@ function SoftRes:broadcast()
         channel = "GROUP",
     }):send();
 
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(10, nil, function ()
         GL:success(L["Broadcast finished!"]);
         self.broadcastInProgress = false;
-    end, 10);
+    end);
 
     return true;
 end
@@ -1771,7 +1762,7 @@ function SoftRes:playersWithoutSoftReserves()
     -- Materialized data is available, use it!
     if (not GL:empty(self.MaterializedData.DetailsByPlayerName)) then
         for _, playerName in pairs(GL.User:groupMemberNames()) do
-            if (not self.MaterializedData.DetailsByPlayerName[strlower(playerName)]) then
+            if (not self.MaterializedData.DetailsByPlayerName[GL:playerNameKey(playerName)]) then
                 tinsert(PlayerNames, GL:capitalize(playerName));
             end
         end
@@ -1782,11 +1773,11 @@ function SoftRes:playersWithoutSoftReserves()
     -- No materialized data yet, use the raw softres data instead
     local GroupMemberReserved = {};
     for _, playerName in pairs(GL.User:groupMemberNames()) do
-        GroupMemberReserved[strlower(playerName)] = false;
+        GroupMemberReserved[GL:playerNameKey(playerName)] = false;
     end
 
     for _, Reservation in pairs(DB.SoftRes.SoftReserves or {}) do
-        GroupMemberReserved[strlower(Reservation.name)] = true;
+        GroupMemberReserved[GL:playerNameKey(Reservation.name)] = true;
     end
 
     for name, reserved in pairs(GroupMemberReserved) do
@@ -1924,12 +1915,18 @@ function SoftRes:exportSession()
     local PlayerMap = DB:get("SoftRes.MetaData.playerMap", {});
 
     local serializeSucceeded, json = pcall(function ()
-        return C_EncodingUtil.SerializeJSON({
+        local Payload = {
             ID = softresID,
             data = not GL:empty(Data) and Data or emptyArray,
             checksum = checksum,
             playerMap = not GL:empty(PlayerMap) and PlayerMap or emptyObject,
-        });
+        };
+
+        if (GL.isLegacy) then
+            return GL.JSON:encode(Payload);
+        end
+
+        return C_EncodingUtil.SerializeJSON(Payload);
     end);
 
     if (not serializeSucceeded or GL:empty(json)) then
@@ -1939,13 +1936,15 @@ function SoftRes:exportSession()
 
     json = json:gsub(('"%s"'):format(emptyArray), "[]"):gsub(('"%s"'):format(emptyObject), "{}");
 
-    local compressed = C_EncodingUtil.CompressString(json, Enum.CompressionMethod.Zlib);
+    local compressed = GL.isLegacy and LibDeflate:CompressZlib(json)
+        or C_EncodingUtil.CompressString(json, Enum.CompressionMethod.Zlib);
     if (not compressed) then
         GL:error(L["Unable to zlib compress the data. Contact support via https://discord.gg/D3mDhYPVzf"]);
         return;
     end
 
-    local encoded = C_EncodingUtil.EncodeBase64(compressed, Enum.Base64Variant.Standard);
+    local encoded = GL.isLegacy and GL.Base64.encode(compressed)
+        or C_EncodingUtil.EncodeBase64(compressed, Enum.Base64Variant.Standard);
     if (not encoded) then
         GL:error(L["Something went wrong!"]);
         return;
@@ -1963,3 +1962,5 @@ end
 function SoftRes:userIsAllowedToBroadcast()
     return not GL.User.isInGroup or (GL.User.isMasterLooter or GL.User.hasAssist);
 end
+
+GL:registerForInit(SoftRes);

@@ -247,7 +247,7 @@ function Broadcast:build()
         elseif (channel == CHANNEL_RAID_WARNING) then
             channel = "RAID_WARNING";
         elseif (channel == CHANNEL_OFFICER) then
-            if (not C_GuildInfo.CanEditOfficerNote()) then
+            if (not GL.CanEditOfficerNote()) then
                 GL:error(L["You don't have officer privileges"]);
                 return;
             end
@@ -289,8 +289,15 @@ function Broadcast:build()
                 return GL:cancelTimer(INTERVAL_IDENTIFIER)
             end
 
-            local timeString = includeTimeLeft and (" [%s]"):format(GL:secondsToReadable(Details.secondsRemaining)) or "";
-            GL:sendChatMessage(("%s%s"):format(Details.itemLink, timeString), channel, nil, target, false);
+            local message;
+            if (Details.isBoE) then
+                message = (L.CHAT["%s [BoE]"]):format(Details.itemLink);
+            else
+                local timeString = includeTimeLeft and (" [%s]"):format(GL:secondsToReadable(Details.secondsRemaining)) or "";
+                message = ("%s%s"):format(Details.itemLink, timeString);
+            end
+
+            GL:sendChatMessage(message, channel, nil, target, false);
 
             i = i + 1;
         end);
@@ -308,14 +315,14 @@ end
 function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, includeHidden, maximumTradeTime)
     local State = TradeTime:getState();
     local Filtered = {};
-    local now = GetServerTime();
+    local now = GL.GetServerTime();
 
     for _, Details in pairs(State or {}) do
         local secondsRemaining = (now - (Details.measuredAt + Details.secondsRemaining)) * -1;
 
         (function ()
             -- This item is "too fresh", don't broadcast
-            if (maximumTradeTime) then
+            if (maximumTradeTime and not Details.isBoE) then
                 if (secondsRemaining > maximumTradeTime) then
                     return;
                 end
@@ -323,7 +330,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
 
             -- The player hid this item and doesn't want to broadcast it
             if (not includeHidden
-                and GL:tableGet(TradeTimeOverview, "HiddenItems." .. Details.itemGUID)
+                and (Details.hidden or GL:tableGet(TradeTimeOverview, "HiddenItems." .. Details.itemGUID))
             ) then
                 return;
             end
@@ -342,6 +349,7 @@ function Broadcast:getTradeTimeDetails(includeAwarded, includeDisenchanted, incl
             end
 
             tinsert(Filtered, {
+                isBoE = Details.isBoE,
                 itemLink = Details.itemLink,
                 secondsRemaining = secondsRemaining,
             });

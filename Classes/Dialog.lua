@@ -300,6 +300,20 @@ function Dialog:show(Details, callback)
         self.text = self.text .. strrep("\n", self.paddingBottom);
     end
 
+    if (GL.isLegacy) then
+        GL.Interface.Dialogs.PopupDialog:open({
+            question = strtrim(self.text or ""),
+            OnYes = self.OnButton1,
+            OnNo = self.OnButton2,
+            OnCancel = self.OnButton3,
+            withCancel = self.button3 ~= nil,
+            closeOnEscape = self.hideOnEscape,
+        });
+
+        callback();
+        return self;
+    end
+
     -- Wire OnShow: store frame, raise above Gargul windows, handle copper/editBox, then call original
     local originalOnShow = self.originalOnShow;
     self.OnShow = function (DialogFrame)
@@ -332,7 +346,7 @@ function Dialog:show(Details, callback)
     if (self.itemLink) then
         -- Check if we can immediately show the dialog or whether
         -- we have to fetch the item details first
-        local ItemResult = Item:CreateFromItemLink(self.itemLink);
+        local ItemResult = GL.Item:CreateFromItemLink(self.itemLink);
         if (not ItemResult:IsItemDataCached()) then
             GL:onItemLoadDo(self.itemLink, function ()
                 ResultFrame = StaticPopup_Show(self.normalizedType, "", "", self, self.AppendFrame);

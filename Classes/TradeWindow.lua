@@ -1,7 +1,7 @@
 local L = Gargul_L;
 
 local ERR_TRADE_COMPLETE = _G.ERR_TRADE_COMPLETE;
-local MAX_TRADABLE_ITEMS = _G.MAX_TRADABLE_ITEMS;
+local MAX_TRADABLE_ITEMS = _G.MAX_TRADABLE_ITEMS or 6;
 local TRADE_ENCHANT_SLOT = _G.TRADE_ENCHANT_SLOT;
 
 local GetTime = _G.GetTime;
@@ -36,7 +36,14 @@ local GOLD_INSIGHT_FRAME_LEVEL = 5000;
 --- An item unlocking this soon after we added it means the game bounced it back out
 local ITEM_BOUNCE_WINDOW = .5;
 
+--- The game needs a moment to process the gold we added
+local GOLD_ADDED_CHECK_DELAY = .5;
+
+local LEGACY_TRADE_SLOT_PENDING = 1;
+local LegacyTradeSlotClickedAt = {};
+
 --- Timer and listener names. Spelling one of these wrong silently skips a cancel, hence the constants
+local ADD_GOLD_TIMER_ID = "TradeWindowAddGoldTimer";
 local ADD_ITEMS_TIMER_ID = "TradeWindowAddItemsInterval";
 local CURSOR_CHANGED_LISTENER_ID = "TradeWindowCursorChanged";
 local HIDE_GOLD_TIMER_ID = "TradeWindowHideGoldToBeTradedTimer";
@@ -102,7 +109,7 @@ GL.TradeWindow = TradeWindow;
 ---@return Frame
 local createPlayerTradeMoneyFrame = function ()
     ---@type Frame
-    local PlayerTradeMoneyFrame = CreateFrame("Frame", nil, TradeFrame, "BackdropTemplate");
+    local PlayerTradeMoneyFrame = CreateFrame("Frame", nil, TradeFrame, GL.BackdropTemplate);
     PlayerTradeMoneyFrame:Hide();
     PlayerTradeMoneyFrame:SetSize(200, 30);
 
@@ -151,7 +158,7 @@ local createAnnounceTradeCheckbox = function ()
     -- Create the cogwheel that links to the announcement settings
     local Cogwheel = CreateFrame("Button", "TradeWindowAnnouncementBox", TradeFrame, nil);
     Cogwheel:Show();
-    Cogwheel:SetClipsChildren(true);
+    GL.setClipsChildren(Cogwheel, true);
     Cogwheel:SetSize(13, 13);
     Cogwheel:SetPoint("TOPRIGHT", CheckBox, "TOPRIGHT", 138, -5);
 
@@ -290,7 +297,7 @@ function TradeWindow:open(playerName, callback, alwaysExecuteCallback)
 
     -- We're already trading with someone
     if (TradeFrame:IsShown()) then
-        local playerNameMatches = GL:iEquals(self.State.partner, playerName) or GL:iEquals(GL:stripRealm(self.State.partner), playerName);
+        local playerNameMatches = GL:playerNamesMatch(self.State.partner, playerName) or GL:playerNamesMatch(GL:stripRealm(self.State.partner), playerName);
 
         if (type(callback) == "function"
             and (alwaysExecuteCallback or playerNameMatches)
@@ -306,23 +313,23 @@ function TradeWindow:open(playerName, callback, alwaysExecuteCallback)
     if (type(callback) == "function") then
         -- Even with jitter/lag opening a trade window should never take longer than a second
         -- If it does take longer however then we delete the eventlistener manually
-        local timerID = GL.Ace:ScheduleTimer(function ()
+        local timerID = GL:after(1, nil, function ()
             GL.Events:unregister(TRADE_SHOW_LISTENER_ID);
 
             if (alwaysExecuteCallback) then
                 callback(false);
             end
-        end, 1);
+        end);
 
         GL.Events:register(TRADE_SHOW_LISTENER_ID, "GL.TRADE_SHOW", function ()
             -- Remove our trade window show event listener, we no longer need it
             GL.Events:unregister(TRADE_SHOW_LISTENER_ID);
 
             -- We can cancel our timer now
-            GL.Ace:CancelTimer(timerID);
+            GL:cancelTimer(timerID);
 
             -- Perform the callback
-            local playerNameMatches = GL:iEquals(self.State.partner, playerName) or GL:iEquals(GL:stripRealm(self.State.partner), playerName);
+            local playerNameMatches = GL:playerNamesMatch(self.State.partner, playerName) or GL:playerNamesMatch(GL:stripRealm(self.State.partner), playerName);
 
             if (alwaysExecuteCallback
                 or (TradeFrame:IsShown()
@@ -362,6 +369,10 @@ function TradeWindow:handleEvents(event, ...)
     if (event == "UI_INFO_MESSAGE") then
         local _, message = ...;
 
+        if (GL.isLegacy) then
+            message = ...;
+        end
+
         -- Trade was successful
         if (message == ERR_TRADE_COMPLETE) then
             -- Check the value of the "Announce trade" checkbox in the trade frame
@@ -376,6 +387,7 @@ function TradeWindow:handleEvents(event, ...)
     -- Trade started
     if (event == "TRADE_SHOW") then
         self.ItemsToAdd, self.ItemsAdded = {}, {};
+        wipe(LegacyTradeSlotClickedAt);
 
         -- Trade window shown, show/update the announcement checkbox
         self:updateAnnouncementCheckBox();
@@ -405,15 +417,24 @@ function TradeWindow:handleEvents(event, ...)
 
         -- Start listening for gold dropped via cursor
         local moneyBefore = 0;
+        local previousCursorType = GL.Enum.UICursorType.Default;
         Events:register(CURSOR_CHANGED_LISTENER_ID, "CURSOR_CHANGED", function (_, _, newCursorType, oldCursorType)
+            if (GL.isLegacy) then
+                oldCursorType = previousCursorType;
+                newCursorType = (GetCursorMoney() or 0) > 0 and GL.Enum.UICursorType.Money
+                    or (GetCursorInfo() and GL.Enum.UICursorType.Item)
+                    or GL.Enum.UICursorType.Default;
+                previousCursorType = newCursorType;
+            end
+
             -- Player picked up gold
-            if (oldCursorType == Enum.UICursorType.Default and newCursorType == Enum.UICursorType.Money) then
+            if (oldCursorType == GL.Enum.UICursorType.Default and newCursorType == GL.Enum.UICursorType.Money) then
                 moneyBefore = GetPlayerTradeMoney();
                 return;
             end
 
             -- Player dropped gold
-            if (oldCursorType == Enum.UICursorType.Money and newCursorType == Enum.UICursorType.Default) then
+            if (oldCursorType == GL.Enum.UICursorType.Money and newCursorType == GL.Enum.UICursorType.Default) then
                 GL:after(.1, nil, function ()
                     local copper = GetPlayerTradeMoney();
                     if (copper and copper > 0 and copper ~= moneyBefore) then
@@ -429,6 +450,7 @@ function TradeWindow:handleEvents(event, ...)
         self.ItemsToAdd, self.ItemsAdded = {}, {};
 
         -- Make sure to cancel any lingering timers
+        GL:cancelTimer(ADD_GOLD_TIMER_ID);
         GL:cancelTimer(MONEY_CHANGED_TIMER_ID);
         GL:cancelTimer(ADD_ITEMS_TIMER_ID);
 
@@ -503,7 +525,9 @@ function TradeWindow:updateState()
     -- If the frame doesn't hold the player name that we set earlier then override it
     -- This should never happen and is nothing but a failsafe
     -- An empty frame is no reason to wipe a perfectly good partner name though
+    -- On Forever UnitName("NPC") holds the full name, the frame text might be hyphenated which the sanitizer mangles
     if (not GL:empty(partnerName)
+        and not (GL.isForever and not GL:empty(self.State.partner))
         and not GL:strStartsWith(self.State.partner, partnerName)
     ) then
         self.State.partner = partnerName;
@@ -606,7 +630,7 @@ end
 ---
 ---@param amount number
 ---@param target string
----@param callback? function Receives false, we can never report success
+---@param callback? function Receives whether the copper was added, isn't called when the trade ends first
 ---@return nil
 ---@test /script _G.Gargul.TradeWindow:setCopper(20, "Ggtest-Sen'jin");
 function TradeWindow:setCopper(amount, target, callback)
@@ -622,9 +646,33 @@ function TradeWindow:setCopper(amount, target, callback)
     -- Guess which single one Blizzard blocked for "security" reasons. 100 points for Fumblepuff
     --
     -- Until that changes we always fail, and callers need to hear about it so they can tell the user
-    if (type(callback) == "function") then
-        callback(false);
+    -- The 3.3.5 client doesn't block either of them
+    local report = function (success)
+        if (type(callback) == "function") then
+            callback(success);
+        end
+    end;
+
+    local copper = GL.isLegacy and math.floor((tonumber(amount) or 0) + .5) or 0;
+    local currentCopper = tonumber(GetPlayerTradeMoney()) or 0;
+
+    -- Never overwrite gold the player added themselves
+    if (copper < 1
+        or not TradeFrame:IsShown()
+        or not GL:playerNamesMatch(self.State.partner, target)
+        or (currentCopper > 0 and currentCopper ~= copper)
+    ) then
+        report(false);
+        return;
     end
+
+    _G.MoneyInputFrame_SetCopper(_G.TradePlayerInputMoneyFrame, copper);
+
+    GL:after(GOLD_ADDED_CHECK_DELAY, ADD_GOLD_TIMER_ID, function ()
+        if (TradeFrame:IsShown() and GL:playerNamesMatch(self.State.partner, target)) then
+            report(tonumber(GetPlayerTradeMoney()) == copper);
+        end
+    end);
 end
 
 --- Process the ItemsToAdd table
@@ -645,6 +693,28 @@ function TradeWindow:processItemsToAdd()
     end
 
     local itemToAdd = self.ItemsToAdd[1];
+    local legacyTradeSlot;
+
+    if (GL.isLegacy) then
+        if (CursorHasItem()) then
+            return;
+        end
+
+        local now = GetTime();
+        for tradeSlot = 1, MAX_TRADABLE_ITEMS do
+            if (not GetTradePlayerItemLink(tradeSlot)
+                and now - (LegacyTradeSlotClickedAt[tradeSlot] or 0) > LEGACY_TRADE_SLOT_PENDING
+            ) then
+                legacyTradeSlot = tradeSlot;
+                break;
+            end
+        end
+
+        if (not legacyTradeSlot) then
+            return;
+        end
+    end
+
     local addItemByLink = GL:getItemIDFromLink(itemToAdd);
     local itemID = addItemByLink or itemToAdd;
     local itemLink = addItemByLink and itemToAdd or nil;
@@ -670,6 +740,14 @@ function TradeWindow:processItemsToAdd()
             itemLink = itemLink,
             timestamp = GetTime(),
         };
+    end
+
+    if (legacyTradeSlot) then
+        LegacyTradeSlotClickedAt[legacyTradeSlot] = GetTime();
+        PickupContainerItem(bag, slot);
+        ClickTradeButton(legacyTradeSlot);
+
+        return;
     end
 
     -- Everything went well, put the item in the trade window!
@@ -745,9 +823,15 @@ local combineItems = function (Items)
 
     for _, Entry in pairs(Items or {}) do
         local itemID = tonumber(Entry.itemID);
+        local quality = tonumber(Entry.quality) or 0;
+
+        -- 3.3.5 reports -1 for everything that can't be equipped, like tier tokens and materials
+        if (quality < 0) then
+            quality = GL:getItemQualityFromLink(Entry.itemLink) or 0;
+        end
 
         if (itemID
-            and (Entry.quality or 0) >= minimumQuality
+            and quality >= minimumQuality
         ) then
             local quantity = Entry.quantity and Entry.quantity > 1 and Entry.quantity or 1;
 
@@ -1005,3 +1089,5 @@ function TradeWindow:announceTradeDetails(Details)
         ), channel, nil, recipient);
     end
 end
+
+GL:registerForInit(TradeWindow);

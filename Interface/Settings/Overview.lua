@@ -17,36 +17,39 @@ GL.Interface.Settings.Overview = {
     previousSection = nil,
     defaultSection = "Welcome",
     Sections = {
-        { "|c00A79EFFWELCOME|r", "Welcome", },
-        { "General", "General", },
-        { "Minimap Icon", "MinimapButton", },
-        { "Softres", "SoftRes", },
-        { "TMB and DFT", "TMB", },
-        GL.GDKPIsAllowed and { "GDKP", "GDKP", } or nil,
-        GL.GDKPIsAllowed and { "    Communication", "GDKPCommunication", } or nil,
-        GL.GDKPIsAllowed and { "    Prices", "GDKPPrices", } or nil,
-        GL.GDKPIsAllowed and { "    Mutators", "GDKPMutators", } or nil,
-        GL.GDKPIsAllowed and { "    Queues", "GDKPQueues", } or nil,
-        { "Dropped Loot", "DroppedLoot", },
-        { "Exporting Loot", "ExportingLoot", },
-        { "Loot trade timers", "LootTradeTimers", },
-        { "Autoloot with PackMule", "PackMule", },
-        { "    Item Rules", "PackMuleRules", },
-        { "    Ignored Items", "PackMuleIgnores", },
+        { "|c00A79EFF" .. L["WELCOME"] .. "|r", "Welcome", },
+        { L["General"], "General", },
+        { L["Minimap Icon"], "MinimapButton", },
+        { L["Softres"], "SoftRes", },
+        { L["TMB and DFT"], "TMB", },
+        { L["GDKP"], "GDKP", },
+        { "    " .. L["Communication"], "GDKPCommunication", },
+        { "    " .. L["Prices"], "GDKPPrices", },
+        { "    " .. L["Mutators"], "GDKPMutators", },
+        { "    " .. L["Queues"], "GDKPQueues", },
+        { L["Dropped Loot"], "DroppedLoot", },
+        { L["Exporting Loot"], "ExportingLoot", },
+        { L["Loot trade timers"], "LootTradeTimers", },
+        { L["Autoloot with PackMule"], "PackMule", },
+        { "    " .. L["Item Rules"], "PackMuleRules", },
+        { "    " .. L["Ignored Items"], "PackMuleIgnores", },
         { "", "", },
-        { "|c00A79EFFADVANCED|r", "Advanced", },
-        { "Master Looting", "MasterLooting", },
-        { "    Roll Tracking", "RollTracking", },
-        { "    Awarding Loot", "AwardingLoot", },
-        { "Shortcut Keys", "ShortcutKeys", },
-        { "Trade Announcements", "TradeAnnouncements", },
-        { "Rolling", "Rolling", },
-        { "    Auto Roll Rules", "AutoRollRules", },
-        { "Loot Highlighting", "LootHighlighting", },
-        { "Boosted Rolls", "BoostedRolls", },
-        { "Plus Ones", "PlusOnes", },
+        { "|c00A79EFF" .. L["ADVANCED"] .. "|r", "Advanced", },
+        { L["Master Looting"], "MasterLooting", },
+        { "    " .. L["Roll Tracking"], "RollTracking", },
+        { "    " .. L["Awarding Loot"], "AwardingLoot", },
+        { "    " .. L["Loot Council"], "LootCouncil", },
+        { "    " .. L["Gargul Master Loot"], "GargulMasterLoot", },
+        { "        " .. L["Item Rules"], "GargulMasterLootItemRules", },
+        { L["Shortcut Keys"], "ShortcutKeys", },
+        { L["Trade Announcements"], "TradeAnnouncements", },
+        { L["Rolling"], "Rolling", },
+        { "    " .. L["Auto Roll Rules"], "AutoRollRules", },
+        { L["Loot Highlighting"], "LootHighlighting", },
+        { L["Boosted Rolls"], "BoostedRolls", },
+        { L["Plus Ones"], "PlusOnes", },
         { "", "", },
-        { "Slash Commands", "SlashCommands", },
+        { L["Slash Commands"], "SlashCommands", },
     },
     SectionIndexes = false,
 };
@@ -118,19 +121,15 @@ function Overview:draw(section, onCloseCallback)
     --[[
         COLUMN SPACER
     ]]
-    local ColumnSpacerOne = AceGUI:Create("SimpleGroup");
-    ColumnSpacerOne:SetLayout("FILL")
+    local ColumnSpacerOne = AceGUI:Create("Label");
     ColumnSpacerOne:SetWidth(6);
-    ColumnSpacerOne:SetHeight(400);
     Window:AddChild(ColumnSpacerOne);
 
     --[[
         FIRST COLUMN
     ]]
-    local FirstColumn = AceGUI:Create("SimpleGroup");
-    FirstColumn:SetLayout("FILL")
+    local FirstColumn = AceGUI:Create("Label");
     FirstColumn:SetWidth(180);
-    FirstColumn:SetHeight(1);
     Window:AddChild(FirstColumn);
 
     self:drawSectionsTable(Window.frame, section);
@@ -138,10 +137,8 @@ function Overview:draw(section, onCloseCallback)
     --[[
         COLUMN SPACER TWO
     ]]
-    local ColumnSpacerTwo = AceGUI:Create("SimpleGroup");
-    ColumnSpacerTwo:SetLayout("FILL")
+    local ColumnSpacerTwo = AceGUI:Create("Label");
     ColumnSpacerTwo:SetWidth(20);
-    ColumnSpacerTwo:SetHeight(400);
     Window:AddChild(ColumnSpacerTwo);
 
     local SecondColumn = AceGUI:Create("SimpleGroup");
@@ -158,6 +155,7 @@ function Overview:draw(section, onCloseCallback)
 
     local ScrollFrameHolder = AceGUI:Create("InlineGroup");
     ScrollFrameHolder:SetLayout("FILL")
+    ScrollFrameHolder:SetAutoAdjustHeight(false);
     ScrollFrameHolder:SetWidth(556);
     ScrollFrameHolder:SetHeight(480);
     SecondColumn:AddChild(ScrollFrameHolder);
@@ -173,7 +171,7 @@ function Overview:draw(section, onCloseCallback)
     SecondColumn:AddChild(HorizontalSpacer);
 
     local ChangelogButton = GL.AceGUI:Create("Button");
-    ChangelogButton:SetText("Changelog");
+    ChangelogButton:SetText(L["Changelog"]);
     ChangelogButton:SetCallback("OnClick", function ()
         GL.Interface.Changelog:draw();
         self:close(function ()
@@ -215,12 +213,12 @@ function Overview:draw(section, onCloseCallback)
 
     local sponsorPlatforms = {
         {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/kofi",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\kofi",
             url = "ko-fi.com/gargul",
             description = L["Thanks for considering supporting Gargul on Ko-fi!"],
         },
         {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/patreon",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\patreon",
             url = "patreon.com/gargul",
             description = L["Thanks for considering becoming a Patron of Gargul!"],
         },
@@ -236,7 +234,7 @@ function Overview:draw(section, onCloseCallback)
 
         local HighlightTex = Row:CreateTexture(nil, "HIGHLIGHT");
         HighlightTex:SetAllPoints();
-        HighlightTex:SetColorTexture(1, 1, 1, .06);
+        HighlightTex:SetTexture(1, 1, 1, .06);
 
         local Logo = Row:CreateTexture(nil, "ARTWORK");
         Logo:SetSize(20, 20);
@@ -288,7 +286,7 @@ function Overview:close(onCloseCallback)
     if (Window) then
         GL.Interface:storePosition(Window, "Settings");
         Window:Hide();
-        PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
+        GL.PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
     end
 end
 
@@ -392,6 +390,7 @@ function Overview:showSection(section)
 
     -- Clean the ScrollFrame in case it still holds old data
     GL.Interface:releaseChildren(ScrollFrame);
+    ScrollFrame:PauseLayout();
 
     Parent:AddChild(ScrollFrame);
 
@@ -415,7 +414,7 @@ function Overview:showSection(section)
     -- Add a link to our wiki when available
     if (not GL:empty(SectionClass.wikiUrl)) then
         local MoreInfoLabel = GL.AceGUI:Create("Label");
-        MoreInfoLabel:SetText("\nVisit our Wiki for more info:\n");
+        MoreInfoLabel:SetText(L["\nVisit our Wiki for more info:\n"]);
         MoreInfoLabel:SetFontObject(_G.GameFontNormal);
         MoreInfoLabel:SetFullWidth(true);
         ScrollFrame:AddChild(MoreInfoLabel);
@@ -436,14 +435,17 @@ function Overview:showSection(section)
 
     SectionClass:draw(ScrollFrame, GL.Interface:get(self, "Window"));
 
+    ScrollFrame:ResumeLayout();
+    ScrollFrame:DoLayout();
+
     -- Highlight the correct section in the table on the left
     -- This delay is necessary because of how lib-st handles click and selection events
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(.1, nil, function ()
         local Table = GL.Interface:get(self, "Table.Sections");
         if (Table and Table:GetSelection() ~= sectionIndex) then
             Table:SetSelection(sectionIndex);
         end
-    end, .1);
+    end);
 
     return true;
 end
@@ -530,5 +532,3 @@ function Overview:drawSpacer(Parent, width, height)
     Spacer:SetHeight(height);
     Parent:AddChild(Spacer);
 end
-
-GL:debug("Interface/Settings/Overview.lua");

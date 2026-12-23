@@ -58,12 +58,12 @@ function BagInspector:inspect(items)
     }):send();
 
     -- After a period of X seconds inspect the results
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(5, nil, function ()
         GL:success(L["Inspection finished"]);
         BagInspector.inspectionInProgress = false;
 
         BagInspector:processInspectionResults(CommMessage);
-    end, 5);
+    end);
 end
 
 -- Someone requested an item count, report back!
@@ -128,7 +128,7 @@ function BagInspector:processInspectionResults(CommMessage)
 
     local itemsLoaded = 0;
     for itemID in pairs(ItemIDs) do
-        local item = Item:CreateFromItemID(itemID);
+        local item = GL.Item:CreateFromItemID(itemID);
 
         item:ContinueOnItemLoad(function ()
             itemsLoaded = itemsLoaded + 1;

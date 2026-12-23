@@ -114,11 +114,11 @@ function DroppedLootLedger:_shouldTrackItems()
     end
 
     if (whenToLog == WHENHASML) then
-        return GL.GetLootMethod() == "master";
+        return User:hasEffectiveMasterLooter();
     end
 
     if (whenToLog == WHENISML) then
-        return User.isMasterLooter;
+        return User:isEffectiveMasterLooter();
     end
 
     if (whenToLog == WHENRL) then
@@ -192,7 +192,7 @@ function DroppedLootLedger:lootOpened()
     for lootIndex = 1, GetNumLootItems() do
         local result = (function ()
             -- Make sure we don't override sourceGUID with false/nil if it was already set!
-            sourceGUID = sourceGUID or GetLootSourceInfo(lootIndex);
+            sourceGUID = sourceGUID or GL.GetLootSourceInfo(lootIndex);
 
             -- We've already fully processed this mop
             if (not sourceGUID or self.ProcessedNPCIDs[sourceGUID]) then
@@ -215,14 +215,14 @@ function DroppedLootLedger:lootOpened()
             local quality = GL:getItemQualityFromLink(itemLink);
             if (quality and quality >= self.minimumQuality) then
                 tinsert(self.Dropped[itemID], {
-                    at = GetServerTime(),
+                    at = GL.GetServerTime(),
                     source = sourceGUID,
                     unitName = unitName,
                 });
             end
 
             tinsert(Drops, {
-                at = GetServerTime(),
+                at = GL.GetServerTime(),
                 source = sourceGUID,
                 itemLink = itemLink,
             });
@@ -426,3 +426,5 @@ function DroppedLootLedger:receivedItemDetails(message)
     itemCount = tonumber(itemCount) or 1;
     return itemLink, playerName, itemCount, isBonusLoot;
 end
+
+GL:registerForInit(DroppedLootLedger);

@@ -66,7 +66,7 @@ function Onboarding:showSlide(index)
     Window.currentSlide = index;
 
     for i, frame in ipairs(Window.Slides) do
-        frame:SetShown(i == index);
+        GL.setShown(frame, i == index);
     end
 
     if (Window.BackButton) then
@@ -92,7 +92,7 @@ end
 ---@param height number
 ---@return Frame
 local function createMockupFrame(Parent, height)
-    local Frame = CreateFrame("Frame", nil, Parent, "BackdropTemplate");
+    local Frame = CreateFrame("Frame", nil, Parent, GL.BackdropTemplate);
     Frame:SetHeight(height);
     Frame:SetBackdrop({
         bgFile = "Interface/Tooltips/UI-Tooltip-Background",
@@ -122,7 +122,7 @@ local function createColorSwatch(Parent, hexColor, size)
 
     local Swatch = Parent:CreateTexture(nil, "ARTWORK");
     Swatch:SetSize(size, size);
-    Swatch:SetColorTexture(r, g, b, 1);
+    Swatch:SetTexture(r, g, b, 1);
 
     return Swatch;
 end
@@ -144,7 +144,7 @@ local function createStepRow(Parent, stepNumber, text, anchor, offsetY)
     local Icon = Row:CreateTexture(nil, "ARTWORK");
     Icon:SetSize(STEP_ICON_SIZE, STEP_ICON_SIZE);
     Icon:SetPoint("LEFT", Row, "LEFT", 0, 0);
-    Icon:SetTexture(("Interface/AddOns/Gargul/Assets/Icons/%d"):format(stepNumber));
+    Icon:SetTexture(("Interface\\AddOns\\Gargul\\Assets\\Icons\\%d"):format(stepNumber));
 
     local Text = Interface:createFontString(Row, text);
     Text:SetPoint("LEFT", Icon, "RIGHT", 6, 0);
@@ -233,7 +233,7 @@ local function buildGDKPMockup(Parent)
     local PotIcon = Parent:CreateTexture(nil, "ARTWORK");
     PotIcon:SetSize(24, 24);
     PotIcon:SetPoint("TOPLEFT", Parent, "TOPLEFT", 10, -8);
-    PotIcon:SetTexture("Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow");
+    PotIcon:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Icons\\achievement_guildperk_cashflow");
 
     local PotLabel = Interface:createFontString(Parent, ("|c00%s%s|r"):format(COLORS.YELLOW, L["Total Pot"]));
     PotLabel:SetPoint("LEFT", PotIcon, "RIGHT", 6, 0);
@@ -326,6 +326,45 @@ local function buildSoftResMockup(Parent)
     PlayerNames:SetWordWrap(true);
 end
 
+--- Loot council mockup: 3 roll rows with vote counts and +/- buttons.
+---
+---@param Parent Frame
+---@return nil
+local function buildLootCouncilMockup(Parent)
+    local rolls = {
+        { color = COLORS.WARRIOR, name = "WarriorGuy", roll = 87, votes = 2, },
+        { color = COLORS.PALADIN, name = "PaladinJane", roll = 95, votes = 1, },
+        { color = COLORS.HUNTER, name = "HunterBob", roll = 42, votes = 0, },
+    };
+
+    for i, entry in ipairs(rolls) do
+        local rowY = -10 + (i - 1) * -26;
+
+        local Name = Interface:createFontString(Parent, ("|c00%s%s|r"):format(entry.color, entry.name));
+        Name:SetPoint("TOPLEFT", Parent, "TOPLEFT", 14, rowY);
+        Name:SetFont(1.4, "");
+
+        local Roll = Interface:createFontString(Parent, ("|c00FFFFFF%s|r  |c00808080%s|r"):format(entry.roll, L["MS"]));
+        Roll:SetPoint("TOPLEFT", Parent, "TOPLEFT", 200, rowY);
+        Roll:SetFont(1.4, "");
+
+        local Minus = Parent:CreateTexture(nil, "ARTWORK");
+        Minus:SetSize(16, 16);
+        Minus:SetPoint("TOPRIGHT", Parent, "TOPRIGHT", -14, rowY + 1);
+        Minus:SetTexture("Interface/Buttons/UI-MinusButton-Up");
+        Minus:SetAlpha(entry.votes > 0 and 1 or .4);
+
+        local Plus = Parent:CreateTexture(nil, "ARTWORK");
+        Plus:SetSize(16, 16);
+        Plus:SetPoint("RIGHT", Minus, "LEFT", -4, 0);
+        Plus:SetTexture("Interface/Buttons/UI-PlusButton-Up");
+
+        local Votes = Interface:createFontString(Parent, ("|c00%s%s|r"):format(COLORS.YELLOW, (L["%s votes"]):format(entry.votes)));
+        Votes:SetPoint("RIGHT", Plus, "LEFT", -10, 0);
+        Votes:SetFont(1.4, "");
+    end
+end
+
 --- PackMule mockup: 3 quality-based loot rules.
 ---
 ---@param Parent Frame
@@ -392,8 +431,8 @@ local function buildHotkeysMockup(Parent)
 
     local hotkeys = {
         { key = rollKey, label = L["Roll / Auction"], icon = "Interface/Buttons/UI-GroupLoot-Dice-Up", },
-        { key = awardKey, label = L["Award loot"], icon = "Interface/AddOns/Gargul/Assets/Buttons/award", },
-        { key = deKey, label = L["Disenchant"], icon = "Interface/AddOns/Gargul/Assets/Buttons/disenchant", },
+        { key = awardKey, label = L["Award loot"], icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\award", },
+        { key = deKey, label = L["Disenchant"], icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\disenchant", },
     };
 
     for i, entry in ipairs(hotkeys) do
@@ -422,17 +461,17 @@ end
 local function buildSponsorMockup(Parent)
     local platforms = {
         {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/kofi",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\kofi",
             url = "ko-fi.com/gargul",
             description = L["Thanks for considering supporting Gargul on Ko-fi!"],
         },
         {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/patreon",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\patreon",
             url = "patreon.com/gargul",
             description = L["Thanks for considering becoming a Patron of Gargul!"],
         },
         {
-            icon = "Interface/AddOns/Gargul/Assets/Icons/discord",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\discord",
             url = "discord.gg/D3mDhYPVzf",
             description = L["Join the Gargul community on Discord!"],
         },
@@ -450,7 +489,7 @@ local function buildSponsorMockup(Parent)
 
         local HighlightTex = Row:CreateTexture(nil, "HIGHLIGHT");
         HighlightTex:SetAllPoints();
-        HighlightTex:SetColorTexture(1, 1, 1, .06);
+        HighlightTex:SetTexture(1, 1, 1, .06);
 
         local Logo = Row:CreateTexture(nil, "ARTWORK");
         Logo:SetSize(20, 20);
@@ -489,7 +528,7 @@ function Onboarding:build()
     table.insert(SlidesConfig, {
         title = L["Hotkeys"],
         subtitle = L["Use these on items in your bags or item links in chat"],
-        icon = "Interface/AddOns/Gargul/Assets/Icons/gargul",
+        icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\gargul",
         mockupHeight = 104,
         buildMockup = buildHotkeysMockup,
         steps = {
@@ -504,11 +543,10 @@ function Onboarding:build()
         end,
     });
 
-    if (GL.GDKPIsAllowed) then
-        table.insert(SlidesConfig, {
+    table.insert(SlidesConfig, {
             title = L["GDKP"],
             subtitle = L["Auction loot, split the gold"],
-            icon = "Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\achievement_guildperk_cashflow",
             mockupHeight = 120,
             buildMockup = buildGDKPMockup,
             steps = {
@@ -526,7 +564,7 @@ function Onboarding:build()
         table.insert(SlidesConfig, {
             title = L["Multi-Auction"],
             subtitle = L["Auction many items at once -- the fastest way to run GDKP"],
-            icon = "Interface/AddOns/Gargul/Assets/Icons/achievement_guildperk_cashflow",
+            icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\achievement_guildperk_cashflow",
             mockupHeight = 120,
             buildMockup = buildMultiAuctionMockup,
             steps = {
@@ -540,12 +578,11 @@ function Onboarding:build()
                 GL.Commands:call("gdkp");
             end,
         });
-    end
 
     table.insert(SlidesConfig, {
         title = L["Soft Reserves"],
         subtitle = L["Players reserve items before the raid"],
-        icon = "Interface/AddOns/Gargul/Assets/Icons/softres",
+        icon = "Interface\\AddOns\\Gargul\\Assets\\Icons\\softres",
         mockupHeight = 100,
         buildMockup = buildSoftResMockup,
         steps = {
@@ -558,6 +595,24 @@ function Onboarding:build()
         action = function ()
             Onboarding:close();
             GL.Commands:call("softreserves");
+        end,
+    });
+
+    table.insert(SlidesConfig, {
+        title = L["Loot Council"],
+        subtitle = L["Let a council vote on who gets the loot"],
+        icon = "Interface\\AddOns\\Gargul\\Assets\\Buttons\\council",
+        mockupHeight = 96,
+        buildMockup = buildLootCouncilMockup,
+        steps = {
+            L["Add council members by name or guild rank in |c00FFF569/gl|r -> Loot Council"],
+            L["Members vote with |c00FFF569+|r and |c00FFF569-|r in the roll window, even after the timer ends"],
+            L["Rolls are sorted by votes, award messages and exports show them"],
+        },
+        buttonText = L["Set up Loot Council"],
+        action = function ()
+            Onboarding:close();
+            GL.Settings:draw("LootCouncil");
         end,
     });
 
@@ -660,5 +715,3 @@ function Onboarding:build()
     _G[self.windowName] = Window;
     return Window;
 end
-
-GL:debug("Interface/Onboarding.lua");

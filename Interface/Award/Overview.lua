@@ -168,7 +168,7 @@ function Overview:build()
     Interface:addTooltip(SearchClear, L["Clear"]);
 
     --[[ SCROLLFRAME BOILERPLATE ]]
-    local ScrollFrame = CreateFrame("ScrollFrame", nil, Window, "UIPanelScrollFrameTemplate")
+    local ScrollFrame = GL.createScrollFrame(Window)
     ScrollFrame:SetPoint("TOPLEFT", Table.frame, "TOPRIGHT", 16, -24);
     ScrollFrame:SetPoint("BOTTOMRIGHT", Window, "BOTTOMRIGHT", -44, 54);
 
@@ -190,13 +190,13 @@ function Overview:build()
 
         ---@type Texture
         local NormalTexture = DeleteButton.normalTexture or DeleteButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
+        NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\delete");
         NormalTexture:SetAllPoints(DeleteButton);
         DeleteButton:SetNormalTexture(NormalTexture);
 
         ---@type Texture
         local HighlightTexture = DeleteButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/delete");
+        HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\delete");
         NormalTexture:SetAllPoints(DeleteButton);
         DeleteButton:SetHighlightTexture(HighlightTexture);
 
@@ -212,13 +212,13 @@ function Overview:build()
 
         ---@type Texture
         local NormalTexture = DisenchantButton.normalTexture or DisenchantButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/disenchant");
+        NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\disenchant");
         NormalTexture:SetAllPoints(DisenchantButton);
         DisenchantButton:SetNormalTexture(NormalTexture);
 
         ---@type Texture
         local HighlightTexture = DisenchantButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/disenchant");
+        HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\disenchant");
         NormalTexture:SetAllPoints(DisenchantButton);
         DisenchantButton:SetHighlightTexture(HighlightTexture);
 
@@ -234,13 +234,13 @@ function Overview:build()
 
         ---@type Texture
         local NormalTexture = EditButton.normalTexture or EditButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/edit");
+        NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\edit");
         NormalTexture:SetAllPoints(EditButton);
         EditButton:SetNormalTexture(NormalTexture);
 
         ---@type Texture
         local HighlightTexture = EditButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/edit");
+        HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\edit");
         NormalTexture:SetAllPoints(EditButton);
         EditButton:SetHighlightTexture(HighlightTexture);
 
@@ -256,13 +256,13 @@ function Overview:build()
 
         ---@type Texture
         local NormalTexture = SoftResButton.normalTexture or SoftResButton:CreateTexture();
-        NormalTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/share");
+        NormalTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\share");
         NormalTexture:SetAllPoints(SoftResButton);
         SoftResButton:SetNormalTexture(NormalTexture);
 
         ---@type Texture
         local HighlightTexture = SoftResButton:CreateTexture();
-        HighlightTexture:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/share-highlighted");
+        HighlightTexture:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\share-highlighted");
         HighlightTexture:SetAllPoints(SoftResButton);
         SoftResButton:SetHighlightTexture(HighlightTexture);
 
@@ -350,10 +350,10 @@ function Overview:build()
         { "AwardOverviewItemEditedListener", "GL.ITEM_AWARD_EDITED", },
         { "AwardOverviewItemEditedListener", "GL.ITEM_UNAWARDED", },
     }, function ()
-        GL.Ace:CancelTimer(self.RefreshTimer);
-        self.RefreshTimer = GL.Ace:ScheduleTimer(function ()
+        GL:cancelTimer(self.RefreshTimer);
+        self.RefreshTimer = GL:after(.3, nil, function ()
             self:refreshItems();
-        end, .3);
+        end);
     end);
 
     return Window;
@@ -386,7 +386,7 @@ function Overview:buildDatesTable(Window)
         OnClick = function (rowFrame, cellFrame, data, cols, row, realrow, column, table, button, ...)
             -- Even if we're still missing an answer from some of the group members
             -- we still want to make sure our inspection end after a set amount of time
-            GL.Ace:ScheduleTimer(function ()
+            GL:after(.1, nil, function ()
                 self.SelectedDates = {};
                 for _, row in pairs(Table:GetSelection() or {}) do
                     local Row = Table:GetRow(row) or {};
@@ -401,7 +401,7 @@ function Overview:buildDatesTable(Window)
                 end
 
                 self:refreshItems();
-            end, .1);
+            end);
         end
     });
 
@@ -448,7 +448,7 @@ end
 
 function Overview:refreshItems()
     local phraseDefined = self.phrase and not GL:empty(self.phrase);
-    local fiveHoursAgo = GetServerTime() - 18000;
+    local fiveHoursAgo = GL.GetServerTime() - 18000;
 
     for key, ItemRow in pairs(self.ItemRows or {}) do
         Interface:release(ItemRow);

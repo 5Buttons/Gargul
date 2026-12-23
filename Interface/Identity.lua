@@ -32,7 +32,7 @@ GL.Interface.Identity = {
 
             ---@type Texture
             local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
             Logo:SetAllPoints();
 
             Window:SetScript("OnMouseUp", function (_, button)
@@ -55,16 +55,16 @@ GL.Interface.Identity = {
             local Identity = GL.Interface.Identity.default;
 
             ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
+            local Window = CreateFrame("Frame", nil, UIParent, GL.BackdropTemplate);
             Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+            Window:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
             Interface:addTooltip(Window, Identity.tooltip);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER", 0, -1);
             Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local TextTop = Interface:createFontString(Window, "Gargul");
@@ -99,7 +99,7 @@ GL.Interface.Identity = {
             Window:SetSize(92, 98);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetPoint("TOPLEFT", Window, "TOPLEFT", 0, -2);
             Texture:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 0, -2);
             Texture:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT");
@@ -109,7 +109,7 @@ GL.Interface.Identity = {
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(72, 72);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local TextTop = Interface:createFontString(Window, "Gargul");
@@ -151,14 +151,14 @@ GL.Interface.Identity = {
             Window:SetSize(48, 48);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetAllPoints(Window);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER", 0, 1);
             Logo:SetSize(54, 54);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Gargul");
@@ -191,7 +191,7 @@ GL.Interface.Identity = {
         id = "gargul",
         url = "https://discord.com/invite/5Nvcrt4u",
         urlInfo = "Join our Discord server to learn more about our guild and joining our ranks!",
-        tooltip = "Gargul is recruiting, click for more info!",
+        tooltip = L["Gargul is recruiting, click for more info!"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         Realms = { "firemaw", },
 
@@ -206,7 +206,7 @@ GL.Interface.Identity = {
 
             ---@type Texture
             local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
             Logo:SetAllPoints();
 
             Window:SetScript("OnMouseUp", function (_, button)
@@ -229,16 +229,16 @@ GL.Interface.Identity = {
             local Identity = GL.Interface.Identity["54402906-2451533554"];
 
             ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
+            local Window = CreateFrame("Frame", nil, UIParent, GL.BackdropTemplate);
             Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+            Window:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
             Interface:addTooltip(Window, Identity.tooltip);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Gargul");
@@ -267,7 +267,7 @@ GL.Interface.Identity = {
             Window:SetSize(92, 98);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetPoint("TOPLEFT", Window, "TOPLEFT", 0, -2);
             Texture:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 0, -2);
             Texture:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT");
@@ -277,7 +277,7 @@ GL.Interface.Identity = {
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER", 0, 2);
             Logo:SetSize(76, 76);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Gargul");
@@ -309,14 +309,14 @@ GL.Interface.Identity = {
             Window:SetSize(48, 48);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetAllPoints(Window);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(44, 44);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Gargul");
@@ -345,7 +345,7 @@ GL.Interface.Identity = {
         id = "gggdkp",
         url = "https://discord.gg/gg-gdkp",
         urlInfo = "Join our Discord server to learn more about GG GDKP!",
-        tooltip = "GG GDKP discord",
+        tooltip = L["GG GDKP discord"],
         cutMailSubject = L["Gargul GDKP: %sg"],
         cutMailBody = "Hey Bigbuyer,\n\nThanks for pumping so hard in the GDKP last night.\n\nHere is your ${cut} cut from the run!\n\nPlease sign-up for the next run at https://discord.gg/gg-gdkp\n\nLot's of Love,\nYour Friends at <GG>",
 
@@ -360,7 +360,7 @@ GL.Interface.Identity = {
 
             ---@type Texture
             local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(74, 74);
 
@@ -384,16 +384,16 @@ GL.Interface.Identity = {
             local Identity = GL.Interface.Identity["2118133100-1868759167"];
 
             ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
+            local Window = CreateFrame("Frame", nil, UIParent, GL.BackdropTemplate);
             Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+            Window:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
             Interface:addTooltip(Window, Identity.tooltip);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(75, 75);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             Window:SetScript("OnMouseUp", function (_, button)
                 if (button == "LeftButton") then
@@ -418,7 +418,7 @@ GL.Interface.Identity = {
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetAllPoints(Window);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             Interface:addTooltip(Window, Identity.tooltip);
             Window:SetScript("OnMouseUp", function (_, button)
@@ -446,7 +446,7 @@ GL.Interface.Identity = {
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetAllPoints(Window);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             Interface:addTooltip(Window, Identity.tooltip);
 
@@ -484,7 +484,7 @@ GL.Interface.Identity = {
 
             ---@type Texture
             local Logo = Window:CreateTexture();
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
             Logo:SetAllPoints();
 
             Window:SetScript("OnMouseUp", function (_, button)
@@ -507,16 +507,16 @@ GL.Interface.Identity = {
             local Identity = GL.Interface.Identity["4120152845-1402702386"];
 
             ---@type Frame
-            local Window = CreateFrame("Frame", nil, UIParent, "BackdropTemplate");
+            local Window = CreateFrame("Frame", nil, UIParent, GL.BackdropTemplate);
             Window:SetSize(110, 110);
-            Window:SetBackdrop(_G.BACKDROP_DARK_DIALOG_32_32);
+            Window:SetBackdrop(GL.BACKDROP_DARK_DIALOG_32_32);
             Interface:addTooltip(Window, Identity.tooltip);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(74, 74);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Unhinged");
@@ -545,7 +545,7 @@ GL.Interface.Identity = {
             Window:SetSize(92, 98);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetPoint("TOPLEFT", Window, "TOPLEFT", 0, -2);
             Texture:SetPoint("TOPRIGHT", Window, "TOPRIGHT", 0, -2);
             Texture:SetPoint("BOTTOMLEFT", Window, "BOTTOMLEFT");
@@ -555,7 +555,7 @@ GL.Interface.Identity = {
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER", 0, 2);
             Logo:SetSize(76, 76);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Unhinged");
@@ -587,14 +587,14 @@ GL.Interface.Identity = {
             Window:SetSize(48, 48);
 
             local Texture = Window:CreateTexture(nil, "BACKGROUND");
-            Texture:SetColorTexture(0, 0, 0, .6);
+            Texture:SetTexture(0, 0, 0, .6);
             Texture:SetAllPoints(Window);
 
             ---@type Texture
             local Logo = Window:CreateTexture();
             Logo:SetPoint("CENTER", Window, "CENTER");
             Logo:SetSize(44, 44);
-            Logo:SetTexture("Interface/AddOns/Gargul/Assets/Identities/" .. Identity.id);
+            Logo:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Identities\\" .. Identity.id);
 
             ---@type FontString
             local Text = Interface:createFontString(Window, "Unhinged");

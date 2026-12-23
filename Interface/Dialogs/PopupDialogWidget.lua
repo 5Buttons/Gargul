@@ -18,7 +18,7 @@ local pairs = pairs;
 local CreateFrame, UIParent = CreateFrame, UIParent;
 
 local function OnClose(Frame)
-    PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
+    GL.PlaySound(799) -- SOUNDKIT.GS_TITLE_OPTION_EXIT
 
     GL.Interface:storePosition(Frame, "PopupDialog");
 
@@ -107,13 +107,13 @@ local Events = {
 
         -- Make sure the dialog can be closed using the escape key, unless the
         -- caller called DisableEscape before this fires
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(.1, nil, function ()
             if (self.escapeDisabled) then
                 return;
             end
 
             table.insert(UISpecialFrames, self.frame:GetName());
-        end, .1);
+        end);
 
         self:SetPoint(GL.Interface:getPosition("PopupDialog"));
         self:Show();
@@ -194,7 +194,7 @@ local FrameBackdrop = {
 
 local function constructor()
     local frameName = "GargulPopupDialog" .. GL:uuid();
-    local Frame = CreateFrame("Frame", frameName, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil);
+    local Frame = CreateFrame("Frame", frameName, UIParent, GL.BackdropTemplate);
     Frame:Hide();
 
     Frame:EnableMouse(true);

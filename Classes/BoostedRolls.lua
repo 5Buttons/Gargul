@@ -51,16 +51,16 @@ function BoostedRolls:_init()
         local maxWaitSeconds = 10;
 
         GL.Interface.BoostedRolls.Overview:refreshTable();
-        GL.Ace:CancelTimer(self.QueuedUpdateBroadcastTimer);
+        GL:cancelTimer(self.QueuedUpdateBroadcastTimer);
 
-        self.QueuedUpdateFirstQueuedAt = self.QueuedUpdateFirstQueuedAt or GetServerTime();
-        local waitedSoFar = GetServerTime() - self.QueuedUpdateFirstQueuedAt;
+        self.QueuedUpdateFirstQueuedAt = self.QueuedUpdateFirstQueuedAt or GL.GetServerTime();
+        local waitedSoFar = GL.GetServerTime() - self.QueuedUpdateFirstQueuedAt;
         local delay = math.max(0, math.min(debounceSeconds, maxWaitSeconds - waitedSoFar));
 
-        self.QueuedUpdateBroadcastTimer = GL.Ace:ScheduleTimer(function ()
+        self.QueuedUpdateBroadcastTimer = GL:after(delay, nil, function ()
             self.QueuedUpdateFirstQueuedAt = false;
             self:broadcastQueuedUpdates();
-        end, delay);
+        end);
     end);
 
     self:materializeData();
@@ -108,7 +108,7 @@ function BoostedRolls:playerIsTrusted(playerName)
     local trustedPlayerCSV = GL.Settings:get("BoostedRolls.automaticallyAcceptDataFrom", "");
     local TrustedPlayers = GL:explode(trustedPlayerCSV, ",");
     for _, player in pairs(TrustedPlayers) do
-        if (GL:iEquals(player, GL:formatPlayerName(playerName))) then
+        if (GL:playerNamesMatch(player, GL:formatPlayerName(playerName))) then
             return true;
         end
     end
@@ -156,8 +156,8 @@ function BoostedRolls:removePlayerFromTrusted(playerName)
     local fqn = GL:addRealm(playerName);
 
     for _, trustedPlayer in pairs(TrustedPlayers) do
-        if (not GL:iEquals(trustedPlayer, nameFormatted)
-            and not GL:iEquals(trustedPlayer, fqn)
+        if (not GL:playerNamesMatch(trustedPlayer, nameFormatted)
+            and not GL:playerNamesMatch(trustedPlayer, fqn)
         ) then
             table.insert(NewTrustedPlayers, trustedPlayer);
         end
@@ -467,8 +467,8 @@ function BoostedRolls:importFromSoftres(BonusRolls, PlayerMap, Options)
             Points = Points,
             Aliases = Aliases,
             MetaData = {
-                importedAt = GetServerTime(),
-                updatedAt = GetServerTime(),
+                importedAt = GL.GetServerTime(),
+                updatedAt = GL.GetServerTime(),
                 uuid = GL:uuid(),
                 source = GL.Data.Constants.BoostedRollSources.softres,
                 softresID = softresID,
@@ -557,7 +557,7 @@ function BoostedRolls:setAliases(name, aliases, dontBroadcast)
             end
         end
         self.MaterializedData.DetailsByPlayerName[mainGUID].Aliases = cleanAliases;
-        DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+        DB:set("BoostedRolls.MetaData.updatedAt", GL.GetServerTime());
 
         if (not dontBroadcast
             and GL.Settings:get("BoostedRolls.automaticallyShareData")
@@ -589,7 +589,7 @@ function BoostedRolls:setPoints(name, points, dontBroadcast)
     points = math.max(0, math.min(GL.Settings:get("BoostedRolls.maxmimumPoints", points), points));
     self.MaterializedData.DetailsByPlayerName[normalizedName].points = points;
     DB:set("BoostedRolls.Points." .. normalizedName, points);
-    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+    DB:set("BoostedRolls.MetaData.updatedAt", GL.GetServerTime());
 
     if (not dontBroadcast
         and GL.Settings:get("BoostedRolls.automaticallyShareData")
@@ -624,7 +624,7 @@ function BoostedRolls:deletePoints(name, dontBroadcast)
 
     self.MaterializedData.DetailsByPlayerName[normalizedName] = nil;
     DB.BoostedRolls.Points[normalizedName] = nil;
-    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+    DB:set("BoostedRolls.MetaData.updatedAt", GL.GetServerTime());
 
     if (not dontBroadcast
         and GL.Settings:get("BoostedRolls.automaticallyShareData")
@@ -711,8 +711,8 @@ function BoostedRolls:addMissingRaiders()
         return;
     end
 
-    DB:set("BoostedRolls.MetaData.importedAt", GetServerTime());
-    DB:set("BoostedRolls.MetaData.updatedAt", GetServerTime());
+    DB:set("BoostedRolls.MetaData.importedAt", GL.GetServerTime());
+    DB:set("BoostedRolls.MetaData.updatedAt", GL.GetServerTime());
 
     if (not DB:get("BoostedRolls.MetaData.uuid")) then
         DB:set("BoostedRolls.MetaData.uuid", GL:uuid());
@@ -856,8 +856,8 @@ function BoostedRolls:import(data, openOverview, MetaData)
         Points = Points,
         Aliases = Aliases,
         MetaData = {
-            importedAt = MetaData.importedAt or GetServerTime(),
-            updatedAt = MetaData.updatedAt or GetServerTime(),
+            importedAt = MetaData.importedAt or GL.GetServerTime(),
+            updatedAt = MetaData.updatedAt or GL.GetServerTime(),
             uuid = MetaData.uuid or GL:uuid(),
         },
     };
@@ -1093,7 +1093,7 @@ function BoostedRolls:requestData()
 
         -- Master looting is active, return the name of the master looter
         if (lootMethod == "master") then
-            return GetRaidRosterInfo(masterLooterIndex);
+            return GL.GetRaidRosterInfo(masterLooterIndex);
         end
 
         -- Fetch the group leader
@@ -1103,7 +1103,7 @@ function BoostedRolls:requestData()
         end
 
         for index = 1, maximumNumberOfGroupMembers do
-            local name, rank = GetRaidRosterInfo(index);
+            local name, rank = GL.GetRaidRosterInfo(index);
 
             -- Rank 2 means leader
             if (name and rank == 2) then
@@ -1130,9 +1130,9 @@ function BoostedRolls:requestData()
     -- Keep the guard up for a bit instead of resetting it immediately, so that
     -- multiple requestData() calls in quick succession (e.g. repeated group-join events)
     -- don't all fire off a whisper
-    GL.Ace:ScheduleTimer(function ()
+    GL:after(5, nil, function ()
         self.requestingData = false;
-    end, 5);
+    end);
 end
 
 --- Reply to a player's BoostedRolls data request
@@ -1367,6 +1367,8 @@ end
 ---@param sender string
 ---@return nil
 function BoostedRolls:handleWhisperCommand(_, message, sender)
+    message = message:gsub("^%?", "!");
+
     local validPrefixDetected = false;
     for _, prefix in pairs(GL:explode(L["!bonus|!rb|!br"], "|") or {}) do
         if (GL:strStartsWith(message, prefix)) then
@@ -1401,3 +1403,6 @@ function BoostedRolls:handleWhisperCommand(_, message, sender)
 
     GL:sendChatMessage(chatMessage, "WHISPER", nil, sender);
 end
+
+-- materializeData stamps names with User.realm
+GL:registerForInit(BoostedRolls, { "User", });

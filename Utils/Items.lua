@@ -321,8 +321,13 @@ function GL:normalizeItem(ItemMixin)
     end
 
     -- Keep in mind that this data all refers to the base version of the item since we're using an ID
+    local itemInfoSource = ItemMixin:GetItemLink() or itemID;
+    if (not itemInfoSource) then
+        return false;
+    end
+
     local itemName, itemLink, itemQuality, itemLevel, _, _, _, _, itemEquipLoc,
-    itemTexture, _, classID, subclassID, bindType, _, _, _ = GL.GetItemInfo(ItemMixin:GetItemLink());
+    itemTexture, _, classID, subclassID, bindType, _, _, _ = GL.GetItemInfo(itemInfoSource);
 
     if (not itemLink) then
         return false;
@@ -339,7 +344,7 @@ function GL:normalizeItem(ItemMixin)
         name = itemName,
         subclassID = subclassID,
         quality = itemQuality,
-        isBOE = GL:inTable({ Enum.ItemBind.OnEquip, Enum.ItemBind.Quest, }, bindType),
+        isBOE = GL:inTable({ GL.Enum.ItemBind.OnEquip, GL.Enum.ItemBind.Quest, }, bindType),
     };
 end
 
@@ -350,10 +355,10 @@ function GL:getCachedItem(itemLinkOrID)
     local itemID = tonumber(itemLinkOrID);
 
     if (itemID) then
-        ItemResult = Item:CreateFromItemID(itemID);
+        ItemResult = GL.Item:CreateFromItemID(itemID);
     else
         itemID = GL:getItemIDFromLink(itemLinkOrID);
-        ItemResult = Item:CreateFromItemLink(itemLinkOrID);
+        ItemResult = GL.Item:CreateFromItemLink(itemLinkOrID);
     end
 
     local NormalizedItem = self:normalizeItem(ItemResult);
@@ -472,7 +477,7 @@ function GL:itemModifiers(itemLinkOrID)
     if (type(itemLinkOrID) == "string") then
         GL.TooltipFrame:SetHyperlink(itemLinkOrID);
     else
-        GL.TooltipFrame:SetItemByID(itemLinkOrID);
+        GL.TooltipFrame:SetHyperlink("item:" .. itemLinkOrID);
     end
 
     -- Attempt to find a matching item modifier
@@ -542,28 +547,42 @@ end
 ---
 ---@return number Seconds or 0
 function GL:tooltipItemTradeTimeRemaining()
-    local timeRemainingLine;
-    local needle = self:createPattern(BIND_TRADE_TIME_REMAINING):gsub("%%s", ".*");
-    local itemIsSoulBound = false;
+    local Lines = {};
 
-    -- Attempt to find a tooltip line that holds the remaining trading time
     for i = 1, GL.TooltipFrame:NumLines() do
         local line = _G["GargulTooltipFrameTextLeft" .. i];
 
         if (line) then
-            timeRemainingLine = line:GetText() or "";
+            table.insert(Lines, line:GetText() or "");
+        end
+    end
 
-            -- The item is actually soulbound!
-            if (timeRemainingLine == ITEM_SOULBOUND) then
-                itemIsSoulBound = true;
-            end
+    return self:tradeTimeRemainingFromTooltipLines(Lines);
+end
 
-            -- The time remaining line was found, no need to continue searching!
-            if (timeRemainingLine:find(needle)) then
-                break;
-            end
+local tradeTimeNeedle;
 
-            timeRemainingLine = nil;
+--- See if there's time remaining to trade the item based on its tooltip lines
+---
+---@param Lines string[] Left text of each tooltip line
+---@return number Seconds or 0
+function GL:tradeTimeRemainingFromTooltipLines(Lines)
+    tradeTimeNeedle = tradeTimeNeedle or self:createPattern(BIND_TRADE_TIME_REMAINING):gsub("%%s", ".*");
+
+    local timeRemainingLine;
+    local itemIsSoulBound = false;
+
+    -- Attempt to find a tooltip line that holds the remaining trading time
+    for _, line in ipairs(Lines) do
+        -- The item is actually soulbound!
+        if (line == ITEM_SOULBOUND) then
+            itemIsSoulBound = true;
+        end
+
+        -- The time remaining line was found, no need to continue searching!
+        if (line:find(tradeTimeNeedle)) then
+            timeRemainingLine = line;
+            break;
         end
     end
 
@@ -601,20 +620,22 @@ function GL:itemTradeTimeRemaining(itemLinkOrID)
     local Results = {};
     self:forEachItemInBags(function (Location, bag, slot)
         -- This is not the item we're looking for
-        if (C_Item.GetItemID(Location) ~= itemID) then
+        if (GL.C_Item.GetItemID(Location) ~= itemID) then
             return;
         end
 
         -- This is not the item variant we're looking for
-        if (concernsLink and not GL:iEquals(C_Item.GetItemLink(Location), itemLinkOrID)) then
+        if (concernsLink and not GL:iEquals(GL.C_Item.GetItemLink(Location), itemLinkOrID)) then
             return;
         end
 
-        Results[C_Item.GetItemGUID(Location)] = GL:inventoryItemTradeTimeRemaining(bag, slot);
+        Results[GL.C_Item.GetItemGUID(Location)] = GL:inventoryItemTradeTimeRemaining(bag, slot);
     end);
 
     return Results;
 end
+
+local tooltipInfoIsUsable = not GL.isLegacy and C_TooltipInfo and C_TooltipInfo.GetBagItem and true or false;
 
 --- Check how much time to trade is remaining on the given item in our bags
 ---
@@ -622,11 +643,36 @@ end
 ---@param slot number
 ---@return number Seconds or 0
 function GL:inventoryItemTradeTimeRemaining(bag, slot)
-    GL.TooltipFrame:ClearLines();
-    GL.TooltipFrame:SetBagItem(bag, slot);
+    local timeRemaining;
+    local TooltipData;
 
-    local timeRemaining = GL:tooltipItemTradeTimeRemaining();
-    GL.TooltipFrame:ClearLines();
+    -- Reading tooltip data directly is cheaper than filling in a tooltip frame
+    if (tooltipInfoIsUsable) then
+        -- Forever exposes C_TooltipInfo but GetBagItem errors there ("unable to find mixin or metatable (ColorMixin)")
+        local success, Result = pcall(C_TooltipInfo.GetBagItem, bag, slot);
+
+        if (success) then
+            TooltipData = Result;
+        else
+            tooltipInfoIsUsable = false;
+        end
+    end
+
+    if (tooltipInfoIsUsable) then
+        local Lines = {};
+
+        for _, Line in ipairs(TooltipData and TooltipData.lines or {}) do
+            table.insert(Lines, Line.leftText or "");
+        end
+
+        timeRemaining = GL:tradeTimeRemainingFromTooltipLines(Lines);
+    else
+        GL.TooltipFrame:ClearLines();
+        GL.TooltipFrame:SetBagItem(bag, slot);
+
+        timeRemaining = GL:tooltipItemTradeTimeRemaining();
+        GL.TooltipFrame:ClearLines();
+    end
 
     -- General purpose test mode is enabled
     if (GL.Interface.Settings.LootTradeTimers.testEnabled) then
@@ -717,9 +763,9 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
 
             -- Start loading the item
             if (identifierIsLink) then
-                ItemResult = Item:CreateFromItemLink(itemIdentifier);
+                ItemResult = GL.Item:CreateFromItemLink(itemIdentifier);
             else
-                ItemResult = Item:CreateFromItemID(itemID);
+                ItemResult = GL.Item:CreateFromItemID(itemID);
             end
 
         -- We can't use anything that's not an id or link so we skip it
@@ -731,7 +777,7 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
         end
 
         if (
-            not itemType -- The item doesn't actually exist in this client
+            (not itemType and not GL.isLegacy) -- The item doesn't actually exist in this client
             or ItemResult:IsItemEmpty() -- This is Blizzard's way of saying: this item don't exist fool
             or not ItemResult:GetItemID() -- The item could exist, but not in this client version
         ) then
@@ -771,7 +817,7 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
 
         -- Safety net: if ContinueOnItemLoad never fires (e.g. item exists
         -- in client DB but server data is unavailable), don't block forever
-        GL.Ace:ScheduleTimer(function ()
+        GL:after(GL.isLegacy and 3 or .5, nil, function ()
             if (itemLoaded) then
                 return;
             end
@@ -780,7 +826,7 @@ function GL:onItemLoadDo(Items, callback, haltOnError, sorter)
             lastError = "Timed out loading item with identifier " .. itemIdentifier;
 
             tryCallback();
-        end, .5);
+        end);
     end
 
     ---@param itemLinkOrID string|number
@@ -812,13 +858,13 @@ function GL:forEachItemInBags(func)
     -- Used to break out of our double loop
     local finished = false;
 
-    for bag = Enum.BagIndex.Backpack, Enum.BagIndex.Bag_4 do
+    for bag = GL.Enum.BagIndex.Backpack, GL.Enum.BagIndex.Bag_4 do
         for slot = 1, self.GetContainerNumSlots(bag) do
             (function ()
-                local Location = ItemLocation:CreateFromBagAndSlot(bag, slot);
+                local Location = GL.ItemLocation:CreateFromBagAndSlot(bag, slot);
 
                 -- Item doesn't exist
-                if (not Location or not C_Item.DoesItemExist(Location)) then
+                if (not Location or not GL.C_Item.DoesItemExist(Location)) then
                     return;
                 end
 
@@ -853,13 +899,13 @@ function GL:findBagIdAndSlotForItem(itemLinkOrID, skipSoulBound, includeBank, in
     skipSoulBound = skipSoulBound == true;
     includeBank = includeBank == true;
 
-    local maxBagID = Enum.BagIndex.Bag_4;
+    local maxBagID = GL.Enum.BagIndex.Bag_4;
     if (includeBank) then
-        maxBagID = Enum.BagIndex.BankBag_7;
+        maxBagID = GL.Enum.BagIndex.BankBag_7;
     end
 
     local itemID = identifierIsLink and GL:getItemIDFromLink(itemLinkOrID) or itemLinkOrID;
-    for bag = Enum.BagIndex.Backpack, maxBagID do
+    for bag = GL.Enum.BagIndex.Backpack, maxBagID do
         for slot = 1, GL.GetContainerNumSlots(bag) do
             local Result = (function ()
                 local _, _, locked, _, _, _, itemLink, _, _, bagItemID = GL:getContainerItemInfo(bag, slot);
@@ -893,7 +939,7 @@ function GL:getBagAndSlotByGUID(itemGUID)
 
     self:forEachItemInBags(function (Location, bag, slot)
         -- This is not the item we're looking for
-        if (C_Item.GetItemGUID(Location) ~= itemGUID) then
+        if (GL.C_Item.GetItemGUID(Location) ~= itemGUID) then
             return;
         end
 
@@ -908,14 +954,14 @@ end
 ---@param slot number
 ---@return boolean|string
 function GL:getItemGUIDByBagAndSlot(bag, slot)
-    local Location = ItemLocation:CreateFromBagAndSlot(bag, slot);
+    local Location = GL.ItemLocation:CreateFromBagAndSlot(bag, slot);
 
     -- Item doesn't exist
-    if (not Location or not C_Item.DoesItemExist(Location)) then
+    if (not Location or not GL.C_Item.DoesItemExist(Location)) then
         return;
     end
 
-    return C_Item.GetItemGUID(Location);
+    return GL.C_Item.GetItemGUID(Location);
 end
 
 --- Check if the item could interest the current player based on SoftRes / TMB data
@@ -1321,3 +1367,7 @@ function GL.LibStGearArrowCellUpdate (rowFrame, frame, data, cols, row, realrow,
         GameTooltip:Hide();
     end);
 end
+
+hooksecurefunc("HandleModifiedItemClick", function (itemLink)
+    GL:handleItemClick(itemLink, GetMouseButtonClicked());
+end);

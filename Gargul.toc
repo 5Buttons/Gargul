@@ -1,22 +1,15 @@
-## Interface: 120100, 120001
-## Interface-Classic: 11509
-## Interface-Camelot: 16001
-## Interface-BCC: 20506
-## Interface-Wrath: 30405
-## Interface-Titan: 38002
-## Interface-Cata: 40402
-## Interface-Mists: 50504, 50505
-## Title: Gargul |c00967FD2@project-version@|r
-## Title-deDE: Gargul |c00967FD2@project-version@|r
-## Title-esES: Gargul |c00967FD2@project-version@|r
-## Title-esMX: Gargul |c00967FD2@project-version@|r
-## Title-frFR: Gargul |c00967FD2@project-version@|r
-## Title-itIT: Gargul |c00967FD2@project-version@|r
-## Title-koKR: Gargul |c00967FD2@project-version@|r
-## Title-ptBR: Gargul |c00967FD2@project-version@|r
-## Title-ruRU: Gargul |c00967FD2@project-version@|r
-## Title-zhCN: Gargul |c00967FD2@project-version@|r
-## Title-zhTW: Gargul |c00967FD2@project-version@|r
+## Interface: 30300
+## Title: Gargul |c00967FD2v8.1.5|r
+## Title-deDE: Gargul |c00967FD2v8.1.5|r
+## Title-esES: Gargul |c00967FD2v8.1.5|r
+## Title-esMX: Gargul |c00967FD2v8.1.5|r
+## Title-frFR: Gargul |c00967FD2v8.1.5|r
+## Title-itIT: Gargul |c00967FD2v8.1.5|r
+## Title-koKR: Gargul |c00967FD2v8.1.5|r
+## Title-ptBR: Gargul |c00967FD2v8.1.5|r
+## Title-ruRU: Gargul |c00967FD2v8.1.5|r
+## Title-zhCN: Gargul |c00967FD2v8.1.5|r
+## Title-zhTW: Gargul |c00967FD2v8.1.5|r
 ## Notes: All-in-one loot addon: GDKP, Softres, auto looting & more.|n|cffBBBBBBBy Zhorax|r|n|n|TInterface/AddOns/Gargul/Assets/Icons/patreon:12:12|t |cff967FD2patreon.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/kofi:12:12|t |cff967FD2ko-fi.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/discord:12:12:0:-2|t |cff967FD2discord.gg/D3mDhYPVzf|r
 ## Notes-deDE: Alles-in-einem Loot-Addon: GDKP, Softres, Auto-Loot und mehr.|n|cffBBBBBBVon Zhorax|r|n|n|TInterface/AddOns/Gargul/Assets/Icons/patreon:12:12|t |cff967FD2patreon.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/kofi:12:12|t |cff967FD2ko-fi.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/discord:12:12:0:-2|t |cff967FD2discord.gg/D3mDhYPVzf|r
 ## Notes-esES: Addon de botín todo en uno: GDKP, Softres, auto loot y más.|n|cffBBBBBBPor Zhorax|r|n|n|TInterface/AddOns/Gargul/Assets/Icons/patreon:12:12|t |cff967FD2patreon.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/kofi:12:12|t |cff967FD2ko-fi.com/gargul|r|n|TInterface/AddOns/Gargul/Assets/Icons/discord:12:12:0:-2|t |cff967FD2discord.gg/D3mDhYPVzf|r
@@ -40,9 +33,9 @@
 ## Category-zhCN: 拾取
 ## Category-zhTW: 拾取
 ## IconTexture: Interface\AddOns\Gargul\Assets\Buttons\minimap
-## OptionalDeps: LibStub, CallbackHandler-1.0, LibSharedMedia-3.0, LibDeflate, LibSerialize, Masque, LibCustomGlow, ChatThrottleLib
+## OptionalDeps: LibStub, CallbackHandler-1.0, LibSharedMedia-3.0, LibDeflate, LibSerialize, Masque, LibCustomGlow
 ## Author: Zhorax - Firemaw
-## Version: 8.0.1
+## Version: 8.1.5
 ## DefaultState: enabled
 ## SavedVariables: GargulDB
 ## X-Donate: https://www.patreon.com/gargul
@@ -54,197 +47,226 @@
 libraries.xml
 
 # Bootstrap
-Utils/Shims.lua
+Utils\Legacy.lua
+Utils\Shims.lua
 bootstrap.lua
+Utils\Init.lua
+Classes\ErrorLog.lua
 
 # Localizations
-Data/Localizations/cn.lua
-Data/Localizations/de.lua
-Data/Localizations/es.lua
-Data/Localizations/fr.lua
-Data/Localizations/it.lua
-Data/Localizations/ko.lua
-Data/Localizations/pt.lua
-Data/Localizations/ru.lua
-Data/Localizations/tw.lua
-Data/Localizations/chat.lua
+Data\Localizations\cn.lua
+Data\Localizations\de.lua
+Data\Localizations\es.lua
+Data\Localizations\fr.lua
+Data\Localizations\it.lua
+Data\Localizations\ko.lua
+Data\Localizations\pt.lua
+Data\Localizations\ru.lua
+Data\Localizations\tw.lua
+Data\Localizations\chat.lua
 
 # Data objects
-Data/Data.lua
-Data/Constants.lua
-Data/DefaultSettings.lua
-Data/ItemLinks.lua
-Data/NormalModeHardModeLinks.lua
-Data/ArtTextureID.lua
+Data\Data.lua
+Data\Constants.lua
+Data\DefaultSettings.lua
+Data\ItemLinks.lua
+Data\NormalModeHardModeLinks.lua
 
 # Helpers
-Utils/PlayerNames.lua
-Utils/Currency.lua
-Utils/Items.lua
-Utils/Inventory.lua
-Utils/Tables.lua
-Utils/Strings.lua
-Utils/Colors.lua
-Utils/Timers.lua
-Utils/Messaging.lua
-Utils/Misc.lua
+Utils\PlayerNames.lua
+Utils\Currency.lua
+Utils\Items.lua
+Utils\Inventory.lua
+Utils\Tables.lua
+Utils\Strings.lua
+Utils\Colors.lua
+Utils\Timers.lua
+Utils\Messaging.lua
+Utils\Misc.lua
 
 # Class objects
-Classes/Events.lua
-Classes/JSON.lua
-Classes/Base64.lua
-Classes/UI.lua
-Classes/DB.lua
-Classes/Dialog.lua
-Classes/Settings.lua
-Classes/Profiles.lua
-Classes/Profiler.lua
-Classes/SoftRes.lua
-Classes/GDKP/GDKP.lua
-Classes/GDKP/Session.lua
-Classes/GDKP/Auction.lua
-Classes/GDKP/Pot.lua
-Classes/GDKP/Auctioneer.lua
-Classes/GDKP/MultiAuction/Auctioneer.lua
-Classes/GDKP/MultiAuction/Client.lua
-Classes/PlusOnes.lua
-Classes/TMB.lua
-Classes/Exporter.lua
-Classes/RollerUI.lua
-Classes/AutoRoll.lua
-Classes/ItemDataManager.lua
-Classes/RollOff.lua
-Classes/GroupLoot.lua
-Classes/MasterLooterUI.lua
-Classes/Commands.lua
-Classes/LootPriority.lua
-Classes/AwardedLoot.lua
-Classes/PackMule.lua
-Classes/DroppedLoot.lua
-Classes/TradeWindow.lua
-Classes/TradeTime.lua
-Classes/Version.lua
-Classes/BagInspector.lua
-Classes/User.lua
-Classes/Player.lua
-Classes/BoostedRolls.lua
-Classes/Comm.lua
-Classes/CommMessage.lua
-Classes/CommRecorder.lua
-Classes/RaidGroups.lua
-Classes/DroppedLootLedger.lua
+Classes\Events.lua
+Classes\JSON.lua
+Classes\Base64.lua
+Classes\UI.lua
+Classes\DB.lua
+Classes\Dialog.lua
+Classes\Settings.lua
+Classes\Profiles.lua
+Classes\Profiler.lua
+Classes\SoftRes.lua
+Classes\GDKP\GDKP.lua
+Classes\GDKP\Session.lua
+Classes\GDKP\Auction.lua
+Classes\GDKP\Pot.lua
+Classes\GDKP\Auctioneer.lua
+Classes\GDKP\MultiAuction\Auctioneer.lua
+Classes\GDKP\MultiAuction\Client.lua
+Classes\PlusOnes.lua
+Classes\TMB.lua
+Classes\Exporter.lua
+Classes\LootCouncil.lua
+Classes\RollerUI.lua
+Classes\AutoRoll.lua
+Classes\ItemDataManager.lua
+Classes\RollOff.lua
+Classes\GroupLoot.lua
+Classes\MasterLooterUI.lua
+Classes\Commands.lua
+Classes\LootPriority.lua
+Classes\AwardedLoot.lua
+Classes\PackMule.lua
+Classes\DroppedLoot.lua
+Classes\TradeWindow.lua
+Classes\TradeTime.lua
+Classes\Version.lua
+Classes\BagInspector.lua
+Classes\User.lua
+Classes\Player.lua
+Classes\BoostedRolls.lua
+Classes\Comm.lua
+Classes\CommMessage.lua
+Classes\CommRecorder.lua
+Classes\RaidGroups.lua
+Classes\DroppedLootLedger.lua
+Classes\GargulMasterLoot\Mode.lua
+Classes\GargulMasterLoot\Monitor.lua
+Classes\GargulMasterLoot\Client.lua
 
 # UI objects
-Interface/AceGUIWidget-LibScrollingTable.lua
-Interface/Interface.lua
-Interface/GearPanel.lua
-Interface/GearOverview.lua
-Interface/Award/Award.lua
-Interface/Award/Overview.lua
-Interface/Locale.lua
-Interface/Importer.lua
-Interface/BonusFeatures.lua
-Interface/Onboarding.lua
-Interface/GroupVersionCheck.lua
-Interface/Settings/Overview.lua
-Interface/Settings/DroppedLoot.lua
-Interface/Settings/TradeAnnouncements.lua
-Interface/Settings/PackMule.lua
-Interface/Settings/PackMuleRules.lua
-Interface/Settings/PackMuleIgnores.lua
-Interface/Settings/TMB.lua
-Interface/Settings/GDKP.lua
-Interface/Settings/GDKPCommunication.lua
-Interface/Settings/GDKPMutators.lua
-Interface/Settings/GDKPPrices.lua
-Interface/Settings/GDKPQueues.lua
-Interface/Settings/LootTradeTimers.lua
-Interface/Settings/Rolling.lua
-Interface/Settings/AutoRollRules.lua
-Interface/Settings/RollTracking.lua
-Interface/Settings/SoftRes.lua
-Interface/Settings/BoostedRolls.lua
-Interface/Settings/PlusOnes.lua
-Interface/Settings/Welcome.lua
-Interface/Settings/Advanced.lua
-Interface/Settings/General.lua
-Interface/Settings/MinimapButton.lua
-Interface/Settings/ShortcutKeys.lua
-Interface/Settings/LootHighlighting.lua
-Interface/Settings/AwardingLoot.lua
-Interface/Settings/ExportingLoot.lua
-Interface/Settings/MasterLooting.lua
-Interface/Settings/SlashCommands.lua
-Interface/SoftRes/Importer.lua
-Interface/SoftRes/Overview.lua
-Interface/GDKP/Auctioneer.lua
-Interface/GDKP/Bidder.lua
-Interface/GDKP/BidderQueue.lua
-Interface/GDKP/Overview.lua
-Interface/GDKP/Import.lua
-Interface/GDKP/Export.lua
-Interface/GDKP/ImportPrices.lua
-Interface/GDKP/LedgerList.lua
-Interface/GDKP/Distribute/Overview.lua
-Interface/GDKP/Distribute/Import.lua
-Interface/GDKP/Distribute/Export.lua
-Interface/GDKP/Distribute/CreateMutator.lua
-Interface/GDKP/Distribute/EditMutator.lua
-Interface/GDKP/Distribute/AddRaider.lua
-Interface/GDKP/Distribute/EditRaider.lua
-Interface/GDKP/Distribute/MailCuts.lua
-Interface/GDKP/GoldTrades/Overview.lua
-Interface/GDKP/GoldTrades/Create.lua
-Interface/GDKP/CreateSession.lua
-Interface/GDKP/EditSession.lua
-Interface/GDKP/AddGold.lua
-Interface/GDKP/EditAuction.lua
-Interface/GDKP/AuctionDetails.lua
-Interface/GDKP/MultiAuction/Auctioneer.lua
-Interface/GDKP/MultiAuction/Client.lua
-Interface/GDKP/MultiAuction/FillFromInventory.lua
-Interface/GDKP/MultiAuction/AddItem.lua
-Interface/TMB/Importer.lua
-Interface/TMB/Overview.lua
-Interface/PlusOnes/OverView.lua
-Interface/PlusOnes/Importer.lua
-Interface/TradeTime/Overview.lua
-Interface/TradeTime/Broadcast.lua
-Interface/PlayerSelector.lua
-Interface/Changelog.lua
-Interface/BoostedRolls/Importer.lua
-Interface/BoostedRolls/Overview.lua
-Interface/Identity.lua
-Interface/MinimapButton.lua
+Interface\AceGUIWidget-LibScrollingTable.lua
+Interface\Interface.lua
+Interface\ItemPicker.lua
+Interface\GearPanel.lua
+Interface\GearOverview.lua
+Interface\Award\Award.lua
+Interface\Award\Overview.lua
+Interface\Locale.lua
+Interface\Importer.lua
+Interface\BonusFeatures.lua
+Interface\Onboarding.lua
+Interface\GroupVersionCheck.lua
+Interface\GargulMasterLoot\OptInDialog.lua
+Interface\GargulMasterLoot\ViolationPopup.lua
+Interface\GargulMasterLoot\RosterCheck.lua
+Interface\GargulMasterLoot\AssignWindow.lua
+Interface\GargulMasterLoot\UnitMenu.lua
+Interface\Settings\Overview.lua
+Interface\Settings\DroppedLoot.lua
+Interface\Settings\TradeAnnouncements.lua
+Interface\Settings\PackMule.lua
+Interface\Settings\PackMuleRules.lua
+Interface\Settings\PackMuleIgnores.lua
+Interface\Settings\TMB.lua
+Interface\Settings\GDKP.lua
+Interface\Settings\GDKPCommunication.lua
+Interface\Settings\GDKPMutators.lua
+Interface\Settings\GDKPPrices.lua
+Interface\Settings\GDKPQueues.lua
+Interface\Settings\LootTradeTimers.lua
+Interface\Settings\Rolling.lua
+Interface\Settings\AutoRollRules.lua
+Interface\Settings\RollTracking.lua
+Interface\Settings\SoftRes.lua
+Interface\Settings\BoostedRolls.lua
+Interface\Settings\PlusOnes.lua
+Interface\Settings\Welcome.lua
+Interface\Settings\Advanced.lua
+Interface\Settings\General.lua
+Interface\Settings\MinimapButton.lua
+Interface\Settings\ShortcutKeys.lua
+Interface\Settings\LootHighlighting.lua
+Interface\Settings\AwardingLoot.lua
+Interface\Settings\LootCouncil.lua
+Interface\Settings\GargulMasterLoot.lua
+Interface\Settings\GargulMasterLootItemRules.lua
+Interface\Settings\ExportingLoot.lua
+Interface\Settings\MasterLooting.lua
+Interface\Settings\SlashCommands.lua
+Interface\SoftRes\Importer.lua
+Interface\SoftRes\Overview.lua
+Interface\GDKP\Auctioneer.lua
+Interface\GDKP\Bidder.lua
+Interface\GDKP\BidderQueue.lua
+Interface\GDKP\Overview.lua
+Interface\GDKP\Import.lua
+Interface\GDKP\Export.lua
+Interface\GDKP\ImportPrices.lua
+Interface\GDKP\LedgerList.lua
+Interface\GDKP\Distribute\Overview.lua
+Interface\GDKP\Distribute\Import.lua
+Interface\GDKP\Distribute\Export.lua
+Interface\GDKP\Distribute\CreateMutator.lua
+Interface\GDKP\Distribute\EditMutator.lua
+Interface\GDKP\Distribute\AddRaider.lua
+Interface\GDKP\Distribute\EditRaider.lua
+Interface\GDKP\Distribute\MailCuts.lua
+Interface\GDKP\GoldTrades\Overview.lua
+Interface\GDKP\GoldTrades\Create.lua
+Interface\GDKP\CreateSession.lua
+Interface\GDKP\EditSession.lua
+Interface\GDKP\AddGold.lua
+Interface\GDKP\EditAuction.lua
+Interface\GDKP\AuctionDetails.lua
+Interface\GDKP\MultiAuction\Auctioneer.lua
+Interface\GDKP\MultiAuction\Client.lua
+Interface\GDKP\MultiAuction\FillFromInventory.lua
+Interface\GDKP\MultiAuction\AddItem.lua
+Interface\TMB\Importer.lua
+Interface\TMB\Overview.lua
+Interface\PlusOnes\OverView.lua
+Interface\PlusOnes\Importer.lua
+Interface\TradeTime\Overview.lua
+Interface\TradeTime\Broadcast.lua
+Interface\PlayerSelector.lua
+Interface\Changelog.lua
+Interface\BoostedRolls\Importer.lua
+Interface\BoostedRolls\Overview.lua
+Interface\Identity.lua
+Interface\MinimapButton.lua
 
 # Popup dialogs
-Interface/Dialogs/AwardDialog.lua
-Interface/Dialogs/AwardDialogWidget.lua
-Interface/Dialogs/ConfirmWithSingleInputDialog.lua
-Interface/Dialogs/ConfirmWithSingleInputDialogWidget.lua
-Interface/Dialogs/IncomingBoostedRollDataDialog.lua
-Interface/Dialogs/IncomingBoostedRollDataDialogWidget.lua
-Interface/Dialogs/IncomingPlusOneDataDialog.lua
-Interface/Dialogs/IncomingPlusOneDataDialogWidget.lua
-Interface/Dialogs/HyperlinkDialog.lua
-Interface/Dialogs/HyperlinkDialogWidget.lua
-Interface/Dialogs/MasterLooterDialog.lua
-Interface/Dialogs/PopupDialog.lua
-Interface/Dialogs/PopupDialogWidget.lua
-Interface/ReminderToAssignLootUsingGargul.lua
-Interface/ShortcutKeysLegend.lua
+Interface\Dialogs\AwardDialog.lua
+Interface\Dialogs\AwardDialogWidget.lua
+Interface\Dialogs\ConfirmWithSingleInputDialog.lua
+Interface\Dialogs\ConfirmWithSingleInputDialogWidget.lua
+Interface\Dialogs\IncomingBoostedRollDataDialog.lua
+Interface\Dialogs\IncomingBoostedRollDataDialogWidget.lua
+Interface\Dialogs\IncomingPlusOneDataDialog.lua
+Interface\Dialogs\IncomingPlusOneDataDialogWidget.lua
+Interface\Dialogs\HyperlinkDialog.lua
+Interface\Dialogs\HyperlinkDialogWidget.lua
+Interface\Dialogs\MasterLooterDialog.lua
+Interface\Dialogs\PopupDialog.lua
+Interface\Dialogs\PopupDialogWidget.lua
+Interface\ReminderToAssignLootUsingGargul.lua
+Interface\ShortcutKeysLegend.lua
 
 # Alerts
-Interface/Alerts.lua
-Interface/Alerts.xml
+Interface\Alerts.lua
 
 # Test classes
-Interface/Tests/Runner.lua
-Interface/Tests/Launcher.lua
+Interface\Tests\Runner.lua
+Interface\Tests\Launcher.lua
 Test.lua
-Tests/Base.lua
-Tests/Fakes/Loot.lua
-Tests/E2E/Base.lua
-Tests/E2E/PackMule.lua
-Tests/E2E/GDKPMultiAuction.lua
-Tests/E2E/GDKPAuction.lua
+Tests\Base.lua
+Tests\Fakes\Env.lua
+Tests\Fakes\Loot.lua
+Tests\Fakes\GroupLoot.lua
+Tests\E2E\Base.lua
+Tests\E2E\PackMuleBase.lua
+Tests\E2E\PackMule.lua
+Tests\E2E\PackMuleRules.lua
+Tests\E2E\PackMuleForever.lua
+Tests\E2E\PackMuleAward.lua
+Tests\E2E\PackMuleGroupLoot.lua
+Tests\E2E\GargulMasterLoot.lua
+Tests\E2E\RollOffBase.lua
+Tests\E2E\RollOffAward.lua
+Tests\E2E\RollOffLootCouncil.lua
+Tests\E2E\RollOffTimer.lua
+Tests\E2E\RollOffReminder.lua
+Tests\E2E\RollOffReopen.lua
+Tests\E2E\RollOffDisenchant.lua
+Tests\E2E\GDKPMultiAuction.lua
+Tests\E2E\GDKPAuction.lua

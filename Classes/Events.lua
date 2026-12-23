@@ -22,6 +22,64 @@ local Events = {
 ---@type Events
 GL.Events = Events;
 
+local LegacyEventSources = GL.isLegacy and {
+    BAG_UPDATE_DELAYED = { "BAG_UPDATE" },
+    CURSOR_CHANGED = { "CURSOR_UPDATE" },
+    GROUP_ROSTER_UPDATE = { "RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED" },
+    INSPECT_READY = { "INSPECT_TALENT_READY" },
+    LOOT_READY = { "LOOT_OPENED" },
+    PLAYER_INTERACTION_MANAGER_FRAME_HIDE = false,
+    PLAYER_INTERACTION_MANAGER_FRAME_SHOW = false,
+    SECURE_TRANSFER_CONFIRM_TRADE_ACCEPT = false,
+} or {};
+
+local DebouncedLegacyEvents = {
+    BAG_UPDATE_DELAYED = true,
+    GROUP_ROSTER_UPDATE = true,
+};
+
+local LegacyEventTargets = {};
+for modernEvent, Sources in pairs(LegacyEventSources) do
+    for _, nativeEvent in ipairs(Sources or {}) do
+        LegacyEventTargets[nativeEvent] = LegacyEventTargets[nativeEvent] or {};
+        tinsert(LegacyEventTargets[nativeEvent], modernEvent);
+    end
+end
+
+local FrameEventUsage = {};
+
+---@param event string
+function Events:registerFrameEvent(event)
+    local Sources = LegacyEventSources[event];
+
+    if (Sources == false) then
+        return;
+    end
+
+    for _, source in ipairs(Sources or { event }) do
+        FrameEventUsage[source] = (FrameEventUsage[source] or 0) + 1;
+        self.Frame:RegisterEvent(source);
+    end
+end
+
+---@param event string
+function Events:unregisterFrameEvent(event)
+    local Sources = LegacyEventSources[event];
+
+    if (Sources == false) then
+        return;
+    end
+
+    for _, source in ipairs(Sources or { event }) do
+        FrameEventUsage[source] = (FrameEventUsage[source] or 1) - 1;
+
+        if (FrameEventUsage[source] <= 0) then
+            FrameEventUsage[source] = nil;
+            self.Frame:UnregisterEvent(source);
+        end
+    end
+end
+
 --- Prepare the event frame for future use
 ---@param EventFrame Frame
 function Events:_init(EventFrame)
@@ -94,7 +152,7 @@ function Events:register(identifier, event, callback)
         -- We exclude internal events (prefixed with GL.) since we fire
         -- those manually from within the codebase without relying on a frame
         if (not GL:strStartsWith(event, "GL.")) then
-            self.Frame:RegisterEvent(event);
+            self:registerFrameEvent(event);
         end
 
         self.Registry.EventListeners[event] = {};
@@ -150,19 +208,45 @@ function Events:unregister(identifier)
         -- We exclude internal events (prefixed with GL.) since we fire
         -- those manually from within the codebase without relying on a frame
         if (not GL:strStartsWith(event, "GL.")) then
-            self.Frame:UnregisterEvent(event);
+            self:unregisterFrameEvent(event);
         end
     end
 end
 
+---@param message any
+---@return any
+local function reportError(message)
+    return geterrorhandler()(message);
+end
+
 --- Fire the event listeners whenever a registered event comes in
+--- A failing listener is reported, but doesn't keep the others from running
 ---@param event string
 ---@param ... any
 function Events:listen(event, ...)
     local args = {...};
+    local Profiler = GL.Profiler;
 
-    for _, listener in pairs(GL.Events.Registry.EventListeners[event] or {}) do
-        pcall(function () listener(event, unpack(args)); end);
+    for _, modernEvent in ipairs(LegacyEventTargets[event] or {}) do
+        if (GL.Events.Registry.EventListeners[modernEvent]) then
+            if (DebouncedLegacyEvents[modernEvent]) then
+                GL:after(.1, "LegacyEvent" .. modernEvent, function ()
+                    GL.Events:listen(modernEvent);
+                end);
+            else
+                GL.Events:listen(modernEvent, unpack(args));
+            end
+        end
+    end
+
+    for identifier, listener in pairs(GL.Events.Registry.EventListeners[event] or {}) do
+        if (Profiler.tracking) then
+            local startedAt = debugprofilestop();
+            xpcall(function () listener(event, unpack(args)); end, reportError);
+            Profiler:record(("Event %s: %s"):format(event, identifier), debugprofilestop() - startedAt);
+        else
+            xpcall(function () listener(event, unpack(args)); end, reportError);
+        end
     end
 end
 

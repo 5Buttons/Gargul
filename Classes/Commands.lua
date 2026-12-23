@@ -1,5 +1,7 @@
 local _, GL = ...;
 
+local L = Gargul_L;
+
 ---@type Settings
 local Settings = GL.Settings;
 
@@ -7,11 +9,11 @@ local Settings = GL.Settings;
 GL.Commands = GL.Commands or {
     CommandDescriptions = {
         --[[ GDKP commands ]]
-            auction = GL.GDKPIsAllowed and "Open the Auctioneer UI where you can auction off items for a GDKP session (requires an active GDKP session!)" or nil,
-            bid = GL.GDKPIsAllowed and "Open the window which lets you bid during a GDKP multi-auction" or nil,
-            gdkp = GL.GDKPIsAllowed and "Open the GDKP UI where you can manage your GDKP sessions" or nil,
-            importprices = GL.GDKPIsAllowed and "Open an import window with which you can import per-product minimum and increment settings" or nil,
-            multiauction = GL.GDKPIsAllowed and "Auction off multiple items at once in your GDKP raids. This requires all participants to have an up-to-date version of Gargul!" or nil,
+            auction = "Open the Auctioneer UI where you can auction off items for a GDKP session (requires an active GDKP session!)",
+            bid = "Open the window which lets you bid during a GDKP multi-auction",
+            gdkp = "Open the GDKP UI where you can manage your GDKP sessions",
+            importprices = "Open an import window with which you can import per-product minimum and increment settings",
+            multiauction = "Auction off multiple items at once in your GDKP raids. This requires all participants to have an up-to-date version of Gargul!",
 
         awardondate = "In case you need to award something retroactively you can use this command: /gl awardOnDate [winnerName] [yy-mm-dd] [itemLink]",
         award = "Open the award window. Optionally accepts an ItemLink as an argument: /gl award [itemLink?]",
@@ -27,6 +29,7 @@ GL.Commands = GL.Commands or {
         cpr = "Open the classicpr importer. Data exported from https://classicpr.io/ can be imported here",
         rrobin = "Open the RRobin importer. Data exported from https://rrobin.net/ can be imported here",
         export = "Export dropped loot to a CSV format which is compatible with TMB for example.",
+        gml = "Gargul Master Loot (master loot via group loot): /gl gml starts it, /gl gml stop ends it, /gl gml status shows who's protected",
         gear = "Open the worn gear window which shows the equipped gear Gargul picked up for everyone in your group during roll offs",
         groups = "Open the group window where you can provide a roster from csv/raidhelper/wowhead so that you can: see who's missing and sort groups automatically",
         import = "Opens the general import window that includes shortcuts to the TMB, Softres or loot priority importers",
@@ -35,6 +38,7 @@ GL.Commands = GL.Commands or {
         lootpriority = "Open the loot priority editor where you can edit / clear loot priorities. These are the same priorities as imported by the TMB importer, clearing them here clears them for TMB as well",
         minimap = "Open the minimap icon settings",
         packmule = "Open PackMule which allows you to automatically funnel dropped gear to specific players, very helpful with green items for example",
+        perf = "Start tracking how much CPU time Gargul's own code uses. Type /gl perf again to stop and see the slowest calls",
         plusones = "Open the PlusOnes window that allows you to check and manipulate all plus one values",
         raidcsv = "Output everyone currently in the group in a CSV format",
         resetui = "Reset Gargul's UI sizes and positions. Useful in case something went out of bounds!",
@@ -42,7 +46,7 @@ GL.Commands = GL.Commands or {
         rolloff = "Open the RollOff UI where you can announce an item for players to roll on: /gl award [itemLink?]",
         rolls = "Reopen the roll window of the current (or last) roll off, rolls included. Useful if you closed it by accident or want to check the rolls again",
         settings = "Open the settings menu",
-        start = "Open the quick start guide for GDKP, Softres, auto looting and auto roll",
+        start = "Open the quick start guide for GDKP, Softres, loot council, auto looting and auto roll",
         softreserves = "Open either the Softres import window if there's no data available or open the Softres overview",
         thatsmybis = "Open the TMB importer. Data exported from tmb.com can be imported here",
         tests = "Open the E2E test launcher to run or stop scenario tests (e.g. GDKP Multi-Auction E2E)",
@@ -52,15 +56,15 @@ GL.Commands = GL.Commands or {
     ShorthandDictionary = {
         --[[ GDKP SHORTHANDS ]]
             -- auction
-            au = GL.GDKPIsAllowed and "auction" or nil,
+            au = "auction",
 
             -- gdkp
-            gd = GL.GDKPIsAllowed and "gdkp" or nil,
+            gd = "gdkp",
 
             -- multiauction
-            ma = GL.GDKPIsAllowed and "multiauction" or nil,
-            ba = GL.GDKPIsAllowed and "multiauction" or nil,
-            batchauction = GL.GDKPIsAllowed and "multiauction" or nil,
+            ma = "multiauction",
+            ba = "multiauction",
+            batchauction = "multiauction",
 
         -- awardondate
         aod = "awardondate",
@@ -172,7 +176,7 @@ GL.Commands = GL.Commands or {
         bnid = function ()
             local bth = GL.User:bth();
             if (GL:empty(bth)) then
-                print("Try again in a couple seconds!");
+                print(L["Try again in a couple seconds!"]);
 
                 return;
             end
@@ -203,7 +207,7 @@ GL.Commands = GL.Commands or {
                 winner = nil;
             end
 
-            if (not winner or winner == "" or not itemLink) then
+            if (not winner or winner == "" or not GL:getItemIDFromLink(itemLink)) then
                 if (GL:getItemIDFromLink(winner)) then
                     itemLink = winner;
                 end
@@ -234,8 +238,8 @@ GL.Commands = GL.Commands or {
         -- Generate a bug report
         bugreport = function () GL:bugReport(); end,
 
-        -- Show xd output buffer in frame (selectable, copyable)
-        xda = function () GL:xda(); end,
+        -- Show xd output buffer. /gl xda [seconds] also lists interval timers running at least that long.
+        xda = function (minSeconds) GL:xda(minSeconds); end,
 
         -- Export the recorded comm session trace (see Settings > Advanced). Accepts "prev" or "clear".
         commtrace = function (...) GL.CommRecorder:export(...); end,
@@ -270,12 +274,26 @@ GL.Commands = GL.Commands or {
 
         -- Open the window showing everyone's worn gear
         gear = function () GL.Interface.GearOverview:toggle(); end,
+        gml = function (action)
+            local Mode = GL.GargulMasterLoot.Mode;
+            action = strlower(tostring(action or ""));
+
+            if (action == "stop") then
+                return Mode:stop();
+            end
+
+            if (action == "status") then
+                return Mode:printStatus();
+            end
+
+            return Mode:start();
+        end,
 
         -- Clear the disenchanter
         cleardisenchanter = function () GL.PackMule:clearDisenchanter(); end,
 
         -- sets the disenchanter
-        setdisenchanter = function (...) GL.PackMule:setDisenchanter(...); end,
+        setdisenchanter = function (...) GL.PackMule:setDisenchanter(strjoin(" ", ...)); end,
 
         -- Clear all plus ones
         clearplusones = function () GL.PlusOnes:clearPlusOnes(); end,
@@ -310,6 +328,9 @@ GL.Commands = GL.Commands or {
 
         -- Open the pack mule window
         packmule = function () Settings:draw("PackMule"); end,
+
+        -- Start or stop tracking Gargul's CPU usage
+        perf = function () GL.Profiler:togglePerformanceTracking(); end,
 
         -- Open the loot priority window
         lootpriority = function () GL.LootPriority:drawImporter(); end,
@@ -435,3 +456,31 @@ function Commands:_dispatch(str)
         self:help();
     end
 end;
+
+GL.Ace:RegisterChatCommand("gl", function (...)
+    GL.Commands:_dispatch(...);
+end);
+
+GL.Ace:RegisterChatCommand("gargul", function (...)
+    GL.Commands:_dispatch(...);
+end);
+
+GL.Ace:RegisterChatCommand("gdkp", function (...)
+    GL.Commands:call("gdkp");
+end);
+
+--- Complain about commands that have no help text. Dev accounts only.
+---@return nil
+function Commands:_init()
+    if (not GL.User:isDev()) then
+        return;
+    end
+
+    for command in pairs(self.Dictionary) do
+        if (not self.CommandDescriptions[command]) then
+            GL:error("Missing description for command: " .. command);
+        end
+    end
+end
+
+GL:registerForInit(Commands, { "User", });

@@ -210,7 +210,7 @@ function Award:draw(itemLink, callback)
 
                 if (GL:higherThanZero(GDKPPrice) and GL.GDKP.Session:activeSessionID()) then
                     local awardChecksum = GL.AwardedLoot:addWinner({
-                        brCost = boostedRollCost,
+                        BRCost = boostedRollCost,
                         gdkpCost = GDKPPrice,
                         isOS = isOS,
                         itemLink = itemLink,
@@ -225,7 +225,7 @@ function Award:draw(itemLink, callback)
             if (not added) then
                 -- Add the player we awarded the item to to the item's tooltip
                 GL.AwardedLoot:addWinner({
-                    brCost = boostedRollCost,
+                    BRCost = boostedRollCost,
                     isOS = isOS,
                     itemLink = itemLink,
                     winner = winner,
@@ -288,12 +288,12 @@ function Award:draw(itemLink, callback)
     AwardHistoryButton:SetMotionScriptsWhileDisabled(true); -- Make sure tooltip still shows even when button is disabled
 
     local AwardHistoryButtonHighlight = AwardHistoryButton:CreateTexture();
-    AwardHistoryButtonHighlight:SetTexture("Interface/AddOns/Gargul/Assets/Buttons/award");
+    AwardHistoryButtonHighlight:SetTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\award");
     AwardHistoryButtonHighlight:SetPoint("CENTER", AwardHistoryButton, "CENTER", 0, 0);
     AwardHistoryButtonHighlight:SetSize(22, 20);
 
-    AwardHistoryButton:SetNormalTexture("Interface/AddOns/Gargul/Assets/Buttons/award");
-    AwardHistoryButton:SetDisabledTexture("Interface/AddOns/Gargul/Assets/Buttons/award-disabled");
+    AwardHistoryButton:SetNormalTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\award");
+    AwardHistoryButton:SetDisabledTexture("Interface\\AddOns\\Gargul\\Assets\\Buttons\\award-disabled");
     AwardHistoryButton:SetHighlightTexture(AwardHistoryButtonHighlight);
 
     AwardHistoryButton:SetScript("OnEnter", function ()
@@ -621,7 +621,7 @@ function Award:populatePlayersTable(itemID)
             },
         });
 
-        if (topPrioForItem and topPrioForItem == strlower(Player.name)) then
+        if (topPrioForItem and GL:playerNamesMatch(topPrioForItem, Player.name)) then
             PlayersTable:SetSelection(row);
             local EditBox = GL.Interface:get(self, "EditBox.PlayerName");
 
