@@ -2439,6 +2439,35 @@ test("The awarded mark follows an item through our bags", function ()
     GL.C_Item, GL.forEachItemInBags = C_Item, forEachItemInBags;
 end);
 
+--[[ EVENTS ]]
+
+test("A failing event listener is reported and doesn't stop the others", function ()
+    local EventsStub, strStartsWith = GL.Events, GL.strStartsWith;
+    GL.strStartsWith = function (_, text, prefix) return text:sub(1, #prefix) == prefix; end;
+
+    local Errors, received = {}, 0;
+    _G.geterrorhandler = function () return function (message) table.insert(Errors, message); end; end;
+
+    load("Classes/Events.lua");
+    local Events = GL.Events;
+
+    Events:register("Before", "GL.TEST", function (_, value) received = received + value; end);
+    Events:register("Broken", "GL.TEST", function () error("listener broke"); end);
+    Events:register("After", "GL.TEST", function (_, value) received = received + value; end);
+
+    for _, tracking in ipairs({ false, true, }) do
+        GL.Profiler.tracking = tracking;
+        _G.debugprofilestop = function () return 0; end;
+        GL.Profiler.record = function () end;
+        Events:fire("GL.TEST", 5);
+    end
+
+    GL.Events, GL.Profiler.tracking, GL.strStartsWith = EventsStub, nil, strStartsWith;
+    equals(received, 20, "values received by the working listeners");
+    equals(#Errors, 2, "reported errors");
+    assert(Errors[1]:find("listener broke", 1, true), "message: " .. Errors[1]);
+end);
+
 --[[ VIOLATION POPUP ]]
 
 test("Violations close together share one popup and one sound", function ()

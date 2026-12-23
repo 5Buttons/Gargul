@@ -213,7 +213,14 @@ function Events:unregister(identifier)
     end
 end
 
+---@param message any
+---@return any
+local function reportError(message)
+    return geterrorhandler()(message);
+end
+
 --- Fire the event listeners whenever a registered event comes in
+--- A failing listener is reported, but doesn't keep the others from running
 ---@param event string
 ---@param ... any
 function Events:listen(event, ...)
@@ -235,10 +242,10 @@ function Events:listen(event, ...)
     for identifier, listener in pairs(GL.Events.Registry.EventListeners[event] or {}) do
         if (Profiler.tracking) then
             local startedAt = debugprofilestop();
-            pcall(function () listener(event, unpack(args)); end);
+            xpcall(function () listener(event, unpack(args)); end, reportError);
             Profiler:record(("Event %s: %s"):format(event, identifier), debugprofilestop() - startedAt);
         else
-            pcall(function () listener(event, unpack(args)); end);
+            xpcall(function () listener(event, unpack(args)); end, reportError);
         end
     end
 end

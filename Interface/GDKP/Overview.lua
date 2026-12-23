@@ -89,7 +89,11 @@ function Overview:_init()
         { "GDKPOverviewGDKPOverviewSessionsRefreshed", "GL.GDKP_OVERVIEW_SESSIONS_REFRESHED", }
     }, function ()
         self:sessionChanged();
-        self.styleWindowAfterResize();
+
+        -- The sessions are refreshed for the first time while the window is still being built
+        if (self.styleWindowAfterResize) then
+            self.styleWindowAfterResize();
+        end
     end);
 end
 
@@ -98,7 +102,7 @@ function Overview:sessionChanged()
     local Session = self:getSelectedSession();
 
     if (not Session) then
-        return GL:debug(("Unknown GDKP session '%s'"):format(self.selectedSession));
+        return GL:debug(("Unknown GDKP session '%s'"):format(tostring(self.selectedSession)));
     end
 
     local DeleteOrRestoreButton = Interface:get(self, "Button.DeleteRestore");
