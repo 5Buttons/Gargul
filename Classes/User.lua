@@ -449,7 +449,10 @@ function User:unitInGroup(unit)
         return true;
     end
 
-    return GL:toboolean(UnitInParty(GL:formatPlayerName(unit)));
+    local name = GL:formatPlayerName(unit);
+
+    -- On 3.3.5 UnitInParty only knows our own subgroup, and UnitInRaid returns a 0-based index
+    return UnitInRaid(name) ~= nil or GL:toboolean(UnitInParty(name));
 end
 
 --- Return the names of everyone in your party/raid
