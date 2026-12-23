@@ -2517,6 +2517,96 @@ test("Every corpse and chest is its own loot source on 3.3.5", function ()
     equals(open("D", true, "x"), "D", "corpse that was targeted while looting the chest");
 end);
 
+--[[ TRADING ]]
+
+--- Load the real TradeWindow against a fake trade frame, returns it along with the state of that frame
+local function loadTradeWindow()
+    local Trade = { shown = true, money = 0, typed = 0, };
+    local Env = setmetatable({
+        TradeFrame = { IsShown = function () return Trade.shown; end, },
+        GetPlayerTradeMoney = function () return Trade.money; end,
+        MoneyInputFrame_SetCopper = function (_, copper)
+            Trade.typed = Trade.typed + 1;
+            Trade.money = Trade.refuse and Trade.money or copper;
+        end,
+        Gargul_L = { CHAT = setmetatable({}, { __index = function (_, key) return key; end, }), },
+    }, { __index = _G, });
+    Env._G = Env;
+
+    local TradeGL = setmetatable({
+        isLegacy = true,
+        name = "Gargul",
+        registerForInit = function () end,
+        playerNamesMatch = function (_, a, b) return a == b; end,
+        copperToMoney = function (_, copper) return copper .. "c"; end,
+        getItemNameFromLink = function (_, link) return link:match("%[(.-)%]"); end,
+        getItemQualityFromLink = function (_, link) return ({ a335ee = 4, ffffff = 1, })[link:sub(5, 10)] or false; end,
+    }, { __index = GL, });
+    setfenv(assert(loadstring(readFile("Classes/TradeWindow.lua"), "@Classes/TradeWindow.lua")), Env)("Gargul", TradeGL);
+    TradeGL.TradeWindow.State.partner = "Golf";
+
+    return TradeGL.TradeWindow, Trade;
+end
+
+test("Trade announcements include items that can't be equipped", function ()
+    -- 3.3.5 reports quality -1 for the token and the material
+    local function item(itemID, color, quality)
+        return { itemID = itemID, quality = quality, quantity = 1, itemLink = ("|cff%s|Hitem:%d|h[Item%d]|h|r"):format(color, itemID, itemID), };
+    end
+
+    local Details = {
+        announce = true,
+        partner = "Golf",
+        MyItems = { item(1, "a335ee", 4), item(2, "a335ee", -1), item(3, "ffffff", -1), },
+    };
+    local TradeWindow = loadTradeWindow();
+
+    for minimumQuality, expected in pairs({ [0] = "1,2,3", [4] = "1,2", }) do
+        Calls = {};
+        SettingValues["TradeAnnouncements.itemsGiven"] = true;
+        SettingValues["TradeAnnouncements.minimumQualityOfAnnouncedLoot"] = minimumQuality;
+        TradeWindow:announceTradeDetails(Details);
+
+        local Announced = {};
+        for itemID in last("ChatMessage")[1]:gmatch("item:(%d+)") do
+            table.insert(Announced, itemID);
+        end
+        equals(table.concat(Announced, ","), expected, "minimum quality " .. minimumQuality);
+    end
+end);
+
+test("Gold is added to the trade window on 3.3.5", function ()
+    local TradeWindow, Trade = loadTradeWindow();
+    local result;
+    local function add(copper, target)
+        result = nil;
+        TradeWindow:setCopper(copper, target or "Golf", function (success) result = success; end);
+        advance(1);
+    end
+
+    add(1234566.9999);
+    equals(Trade.money, 1234567, "money in the window");
+    equals(result, true, "reported");
+
+    add(500);
+    equals(Trade.money, 1234567, "money that was already there");
+    equals(result, false, "reported with money already there");
+
+    Trade.money, Trade.typed = 0, 0;
+    add(500, "Stranger");
+    equals(Trade.typed, 0, "attempts for the wrong partner");
+    equals(result, false, "reported for the wrong partner");
+
+    Trade.refuse = true;
+    add(500);
+    equals(result, false, "reported when the game refuses");
+
+    Trade.refuse, Trade.shown = nil, false;
+    add(500);
+    equals(Trade.money, 0, "money without a trade window");
+    equals(result, false, "reported without a trade window");
+end);
+
 --[[ VIOLATION POPUP ]]
 
 test("Violations close together share one popup and one sound", function ()

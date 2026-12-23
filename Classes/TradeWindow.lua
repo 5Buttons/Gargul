@@ -36,10 +36,14 @@ local GOLD_INSIGHT_FRAME_LEVEL = 5000;
 --- An item unlocking this soon after we added it means the game bounced it back out
 local ITEM_BOUNCE_WINDOW = .5;
 
+--- The game needs a moment to process the gold we added
+local GOLD_ADDED_CHECK_DELAY = .5;
+
 local LEGACY_TRADE_SLOT_PENDING = 1;
 local LegacyTradeSlotClickedAt = {};
 
 --- Timer and listener names. Spelling one of these wrong silently skips a cancel, hence the constants
+local ADD_GOLD_TIMER_ID = "TradeWindowAddGoldTimer";
 local ADD_ITEMS_TIMER_ID = "TradeWindowAddItemsInterval";
 local CURSOR_CHANGED_LISTENER_ID = "TradeWindowCursorChanged";
 local HIDE_GOLD_TIMER_ID = "TradeWindowHideGoldToBeTradedTimer";
@@ -446,6 +450,7 @@ function TradeWindow:handleEvents(event, ...)
         self.ItemsToAdd, self.ItemsAdded = {}, {};
 
         -- Make sure to cancel any lingering timers
+        GL:cancelTimer(ADD_GOLD_TIMER_ID);
         GL:cancelTimer(MONEY_CHANGED_TIMER_ID);
         GL:cancelTimer(ADD_ITEMS_TIMER_ID);
 
@@ -625,7 +630,7 @@ end
 ---
 ---@param amount number
 ---@param target string
----@param callback? function Receives false, we can never report success
+---@param callback? function Receives whether the copper was added, isn't called when the trade ends first
 ---@return nil
 ---@test /script _G.Gargul.TradeWindow:setCopper(20, "Ggtest-Sen'jin");
 function TradeWindow:setCopper(amount, target, callback)
@@ -641,9 +646,33 @@ function TradeWindow:setCopper(amount, target, callback)
     -- Guess which single one Blizzard blocked for "security" reasons. 100 points for Fumblepuff
     --
     -- Until that changes we always fail, and callers need to hear about it so they can tell the user
-    if (type(callback) == "function") then
-        callback(false);
+    -- The 3.3.5 client doesn't block either of them
+    local report = function (success)
+        if (type(callback) == "function") then
+            callback(success);
+        end
+    end;
+
+    local copper = GL.isLegacy and math.floor((tonumber(amount) or 0) + .5) or 0;
+    local currentCopper = tonumber(GetPlayerTradeMoney()) or 0;
+
+    -- Never overwrite gold the player added themselves
+    if (copper < 1
+        or not TradeFrame:IsShown()
+        or not GL:playerNamesMatch(self.State.partner, target)
+        or (currentCopper > 0 and currentCopper ~= copper)
+    ) then
+        report(false);
+        return;
     end
+
+    _G.MoneyInputFrame_SetCopper(_G.TradePlayerInputMoneyFrame, copper);
+
+    GL:after(GOLD_ADDED_CHECK_DELAY, ADD_GOLD_TIMER_ID, function ()
+        if (TradeFrame:IsShown() and GL:playerNamesMatch(self.State.partner, target)) then
+            report(tonumber(GetPlayerTradeMoney()) == copper);
+        end
+    end);
 end
 
 --- Process the ItemsToAdd table
@@ -794,9 +823,15 @@ local combineItems = function (Items)
 
     for _, Entry in pairs(Items or {}) do
         local itemID = tonumber(Entry.itemID);
+        local quality = tonumber(Entry.quality) or 0;
+
+        -- 3.3.5 reports -1 for everything that can't be equipped, like tier tokens and materials
+        if (quality < 0) then
+            quality = GL:getItemQualityFromLink(Entry.itemLink) or 0;
+        end
 
         if (itemID
-            and (Entry.quality or 0) >= minimumQuality
+            and quality >= minimumQuality
         ) then
             local quantity = Entry.quantity and Entry.quantity > 1 and Entry.quantity or 1;
 
