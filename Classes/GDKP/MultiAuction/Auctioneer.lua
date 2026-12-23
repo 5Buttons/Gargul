@@ -341,8 +341,6 @@ function Auctioneer:syncWithRunningSession()
                 if (type(Response) ~= "table"
                     or type(Response.initiator) ~= "string"
                     or GL:empty(Response.initiator)
-                    or type(Response.bth) ~= "string"
-                    or GL:empty(Response.bth)
                     or type(Response.Auctions) ~= "table"
                     or GL:empty(Response.Auctions)
                 ) then
@@ -359,6 +357,7 @@ function Auctioneer:syncWithRunningSession()
                         content = {
                             antiSnipe = Response.antiSnipe,
                             bth = Response.bth,
+                            now = Response.now,
                             precision = Response.precision,
                             ItemDetails = Response.Auctions,
                         },
@@ -522,6 +521,7 @@ function Auctioneer:respondToDetailsRequest(Message)
         antiSnipe = AuctionDetails.antiSnipe,
         bth = AuctionDetails.bth,
         initiator = AuctionDetails.initiator,
+        now = Client:now(),
         precision = AuctionDetails.precision,
     });
 end
