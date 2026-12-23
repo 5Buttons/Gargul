@@ -289,12 +289,25 @@ local function lootIsSubsetOf(Counts, KnownCounts)
     return true;
 end
 
+local LootPortrait;
+
+---@return boolean
+local function lootIsFromUnit()
+    LootPortrait = LootPortrait or LootSourceResetFrame:CreateTexture();
+
+    -- Only returns 1 when the opened loot belongs to a unit, not to a chest or an item
+    return SetLootPortrait(LootPortrait) and true or false;
+end
+
 ---@return string
 local function resolveLootSourceGUID()
     local now = GetTime();
     local Counts = currentLootLinkCounts();
     local hasItems = next(Counts) ~= nil;
-    local targetGUID = UnitExists("target") and UnitIsDead("target") and UnitGUID("target") or nil;
+    local isUnit = lootIsFromUnit();
+
+    -- Right-clicking a corpse targets it. Chests can't be targeted, so our target says nothing about them
+    local targetGUID = isUnit and UnitExists("target") and UnitIsDead("target") and UnitGUID("target") or nil;
 
     for guid, Known in pairs(KnownLootSources) do
         if (now - Known.seenAt > LOOT_SOURCE_MEMORY) then
@@ -308,9 +321,10 @@ local function resolveLootSourceGUID()
         return targetGUID;
     end
 
-    if (hasItems) then
+    -- A corpse we haven't seen before is new loot, even if another one dropped the same items
+    if (hasItems and (not targetGUID or TargetSource)) then
         for guid, Known in pairs(KnownLootSources) do
-            if (lootIsSubsetOf(Counts, Known.Counts)) then
+            if (Known.isUnit == isUnit and lootIsSubsetOf(Counts, Known.Counts)) then
                 Known.seenAt = now;
                 return guid;
             end
@@ -318,7 +332,7 @@ local function resolveLootSourceGUID()
     end
 
     local guid = (targetGUID and not TargetSource) and targetGUID or ("Legacy-Loot-%.3f"):format(now);
-    KnownLootSources[guid] = { Counts = Counts, seenAt = now, };
+    KnownLootSources[guid] = { Counts = Counts, isUnit = isUnit, seenAt = now, };
 
     return guid;
 end

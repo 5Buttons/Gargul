@@ -2468,6 +2468,55 @@ test("A failing event listener is reported and doesn't stop the others", functio
     assert(Errors[1]:find("listener broke", 1, true), "message: " .. Errors[1]);
 end);
 
+--[[ LOOT SOURCES ]]
+
+test("Every corpse and chest is its own loot source on 3.3.5", function ()
+    local now, onLootClosed, Loot = 0, nil, {};
+    local Target;
+    local noop = function () end;
+
+    -- Legacy.lua gets its own GL and environment, the other tests don't run in legacy mode
+    local LegacyGL = {};
+    local Env = setmetatable({
+        GetBuildInfo = function () return "3.3.5", "12340", "Jun 24 2010", 30300; end,
+        CreateFrame = function ()
+            return {
+                RegisterEvent = noop,
+                CreateTexture = function () return {}; end,
+                SetScript = function (_, _, func) onLootClosed = onLootClosed or func; end,
+            };
+        end,
+        GetTime = function () return now; end,
+        GetNumLootItems = function () return #Loot; end,
+        GetLootSlotLink = function (slot) return Loot[slot]; end,
+        SetLootPortrait = function () return Loot.isUnit and 1 or nil; end,
+        UnitExists = function () return Target and 1 or nil; end,
+        UnitIsDead = function () return Target and 1 or nil; end,
+        UnitGUID = function () return Target; end,
+    }, { __index = _G, });
+    Env._G = Env;
+    setfenv(assert(loadstring(readFile("Utils/Legacy.lua"), "@Utils/Legacy.lua")), Env)("Gargul", LegacyGL);
+
+    local function open(target, isUnit, ...)
+        now = now + 1;
+        Target, Loot = target, { isUnit = isUnit, ... };
+        local guid = LegacyGL.GetLootSourceInfo();
+        onLootClosed();
+
+        return guid;
+    end
+
+    equals(open("A", true, "x", "y"), "A", "first corpse");
+    equals(open("A", true, "y"), "A", "first corpse reopened");
+    equals(open("B", true, "x", "y"), "B", "second corpse with the same loot");
+    equals(open("C", true, "y"), "C", "third corpse with part of that loot");
+
+    local chest = open("D", false, "x");
+    assert(chest ~= "A" and chest ~= "B" and chest ~= "D", "chest: " .. chest);
+    equals(open(nil, false, "x"), chest, "chest reopened");
+    equals(open("D", true, "x"), "D", "corpse that was targeted while looting the chest");
+end);
+
 --[[ VIOLATION POPUP ]]
 
 test("Violations close together share one popup and one sound", function ()
