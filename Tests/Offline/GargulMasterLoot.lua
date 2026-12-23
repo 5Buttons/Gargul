@@ -110,7 +110,7 @@ _G.GetServerTime = function () return math.floor(now); end;
 _G.date = os.date;
 _G.strlower, _G.strupper, _G.strfind, _G.strsub, _G.strlen, _G.strmatch = string.lower, string.upper, string.find, string.sub, string.len, string.match;
 _G.strtrim = function (value) return (tostring(value):gsub("^%s+", ""):gsub("%s+$", "")); end;
-_G.tinsert = table.insert;
+_G.tinsert, _G.tremove = table.insert, table.remove;
 _G.UnitAffectingCombat = function () return inCombat; end;
 _G.GetLootThreshold = function () return lootThreshold; end;
 _G.ITEM_QUALITY2_DESC = "Uncommon";
@@ -389,6 +389,7 @@ loadFunction("Classes/Version.lua", "function Version:leftIsNewerThanOrEqualToRi
 loadFunction("Classes/User.lua", "function User:guildMembers", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:playerIsGuildMember", "local User = GL.User; ");
 loadFunction("Classes/User.lua", "function User:unitInGroup", "local User = GL.User; ");
+loadFunction("Classes/AwardedLoot.lua", "function AwardedLoot:followMovedItems", "local AwardedLoot = GL.AwardedLoot; ");
 load("Utils/Shims.lua");
 GL.GetLootMethod = function () return lootMethod; end;
 GL.PackMule.itemClassIDsToIgnore = { GL.LE_ITEM_CLASS_RECIPE, GL.LE_ITEM_CLASS_QUESTITEM, };
@@ -2374,6 +2375,68 @@ test("Raid members outside our own subgroup are in our group", function ()
     equals(GL.User:unitInGroup("Subgroup2"), true, "other subgroup");
     equals(GL.User:unitInGroup("PartyMember"), true, "party member");
     equals(GL.User:unitInGroup("Stranger"), false, "stranger");
+end);
+
+--[[ AWARDED ITEMS ]]
+
+test("The awarded mark follows an item through our bags", function ()
+    local Bags = {};
+    local C_Item, forEachItemInBags = GL.C_Item, GL.forEachItemInBags;
+    GL.forEachItemInBags = function (_, func)
+        for slot, item in pairs(Bags) do
+            func({ slot = slot, item = item, });
+        end
+    end;
+    GL.C_Item = {
+        GetItemGUID = function (Location) return ("Legacy-0-%d-%s"):format(Location.slot, Location.item:match("%d+")); end,
+        GetItemLink = function (Location)
+            local itemID, suffixID = Location.item:match("(%d+):(%-?%d+)");
+            return ("|Hitem:%s:0:0:0:0:0:%s:0:80|h[Item]|h"):format(itemID, suffixID);
+        end,
+    };
+
+    local function award(itemGUID, checksum)
+        GL.DB.AwardHistory[checksum] = { checksum = checksum, itemGUID = itemGUID, };
+        GL.DB.RecentlyAwardedItems[itemGUID] = { checksum = checksum, itemGUID = itemGUID, };
+    end
+
+    local function bagsChange(NewBags)
+        Bags = NewBags;
+        GL.AwardedLoot:followMovedItems();
+    end
+
+    local function awardedAt(itemGUID)
+        return (GL.DB.RecentlyAwardedItems[itemGUID] or {}).checksum;
+    end
+
+    GL.AwardedLoot.BagContents = nil;
+    GL.DB.AwardHistory, GL.DB.RecentlyAwardedItems = {}, {};
+    bagsChange({ [1] = "100:0", [2] = "200:0", [3] = "100:-5", });
+    award("Legacy-0-1-100", "a");
+    award("Legacy-0-2-200", "b");
+
+    bagsChange({ [1] = "200:0", [2] = "100:0", [3] = "100:-5", });
+    equals(awardedAt("Legacy-0-2-100"), "a", "first item after swapping");
+    equals(awardedAt("Legacy-0-1-200"), "b", "second item after swapping");
+    equals(awardedAt("Legacy-0-1-100"), nil, "old slot");
+    equals(GL.DB.AwardHistory.a.itemGUID, "Legacy-0-2-100", "award history");
+
+    bagsChange({});
+    equals(awardedAt("Legacy-0-2-100"), "a", "while the bags aren't loaded");
+
+    -- Same item ID, but another random suffix
+    bagsChange({ [1] = "200:0", [4] = "100:-5", [5] = "100:0", });
+    equals(awardedAt("Legacy-0-5-100"), "a", "same variant");
+    equals(awardedAt("Legacy-0-4-100"), nil, "other variant");
+
+    -- Traded away, a new copy lands in the same slot later on
+    bagsChange({ [1] = "200:0", });
+    bagsChange({ [1] = "200:0", [5] = "100:0", });
+    equals(awardedAt("Legacy-0-5-100"), nil, "new copy");
+    equals(GL.DB.AwardHistory.a.itemGUID, nil, "award history after trading");
+    equals(awardedAt("Legacy-0-1-200"), "b", "item that didn't move");
+
+    GL.C_Item, GL.forEachItemInBags = C_Item, forEachItemInBags;
 end);
 
 --[[ VIOLATION POPUP ]]

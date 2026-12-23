@@ -75,8 +75,19 @@ function AwardedLoot:_init()
 
     -- Add item GUIDs to previously awarded items that don't have a GUID linked yet
     Events:register("AwardedLootBagUpdateDelayedListener", "BAG_UPDATE_DELAYED", function ()
+        if (GL.isLegacy) then
+            self:followMovedItems();
+        end
+
         self:addItemGUIDtoItemsAwardedToSelf();
     end);
+
+    -- We need to know what's in our bags before the first item moves
+    if (GL.isLegacy) then
+        Events:register("AwardedLootEnteringWorldListener", "PLAYER_ENTERING_WORLD", function ()
+            self:followMovedItems();
+        end);
+    end
 
     -- Automatically mark an item as awarded when someone receives it
     Events:register("AwardedLootItemReceived", "GL.ITEM_RECEIVED", function (_, Details)
@@ -784,6 +795,67 @@ function AwardedLoot:addWinner(winner, itemLink, announce, date, isOS, BRCost, g
     end);
 
     return checksum;
+end
+
+--- 3.3.5 has no item GUIDs, ours are made up of the bag, slot and item ID. Move the awarded
+--- mark along when an item changes slots and drop it when the item leaves our bags
+---
+---@return nil
+function AwardedLoot:followMovedItems()
+    local Previous, Current = self.BagContents, {};
+
+    GL:forEachItemInBags(function (Location)
+        -- Item ID and random suffix, the rest of the link (e.g. our level) can change in place
+        local itemID, suffixID = GL.C_Item.GetItemLink(Location):match("item:(%d+):%-?%d+:%-?%d+:%-?%d+:%-?%d+:%-?%d+:(%-?%d+)");
+        if (itemID) then
+            Current[GL.C_Item.GetItemGUID(Location)] = itemID .. ":" .. suffixID;
+        end
+    end);
+
+    -- Empty bags usually mean the client hasn't loaded them yet
+    if (not next(Current)) then
+        return;
+    end
+
+    self.BagContents = Current;
+    if (not Previous) then
+        return;
+    end
+
+    local Appeared = {};
+    for itemGUID, item in pairs(Current) do
+        if (Previous[itemGUID] ~= item) then
+            Appeared[item] = Appeared[item] or {};
+            tinsert(Appeared[item], itemGUID);
+        end
+    end
+
+    local RecentlyAwardedItems = GL.DB.RecentlyAwardedItems;
+    local Moved = {};
+    for itemGUID, Award in pairs(RecentlyAwardedItems) do
+        if (Previous[itemGUID] and Previous[itemGUID] ~= Current[itemGUID]) then
+            Moved[itemGUID] = Award;
+        end
+    end
+
+    -- Clear every old slot first, two awarded items can swap places
+    for itemGUID in pairs(Moved) do
+        RecentlyAwardedItems[itemGUID] = nil;
+    end
+
+    for itemGUID, Award in pairs(Moved) do
+        local newItemGUID = tremove(Appeared[Previous[itemGUID]] or {});
+        local HistoryEntry = GL.DB.AwardHistory[Award.checksum];
+
+        Award.itemGUID = newItemGUID;
+        if (HistoryEntry) then
+            HistoryEntry.itemGUID = newItemGUID;
+        end
+
+        if (newItemGUID) then
+            RecentlyAwardedItems[newItemGUID] = Award;
+        end
+    end
 end
 
 ---@return nil
