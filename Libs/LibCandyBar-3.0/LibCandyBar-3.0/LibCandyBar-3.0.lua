@@ -518,6 +518,8 @@ end
 do
 	local function stopBar(bar)
 		bar.updater:Stop()
+		-- Gargul: hide before wiping state; OnLeave may still use the bar
+		bar:Hide()
 		bar.data = nil
 		bar.funcs = nil
 		bar.running = nil
@@ -530,7 +532,6 @@ do
 		end
 		bar.timeCallback = nil
 		bar.timeCallbackTrigger = nil
-		bar:Hide()
 		bar:SetParent(UIParent)
 	end
 
