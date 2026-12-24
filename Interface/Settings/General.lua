@@ -64,6 +64,20 @@ function General:draw(Parent)
             description = L["Show an alert when there's an update. We believe in \"release early, release often\", it allows us to respond to bugs more quickly and limits the severity of issues. Like the add-on? Then updating is the easiest way to support."],
             setting = "showUpdateAlert",
         },
+    }, Parent);
+
+    -- 3.3.5 has no loot alert to show
+    if (_G.LootWonAlertFrame_SetUp) then
+        Overview:drawCheckboxes({
+            {
+                label = L["Show award alert"],
+                description = L["Show an alert when you're awarded an item. Left-click the alert to open this setting"],
+                setting = "showAwardAlert",
+            },
+        }, Parent);
+    end
+
+    Overview:drawCheckboxes({
         {
             label = L["No sounds"],
             setting = "noSounds",
